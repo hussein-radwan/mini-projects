@@ -1,0 +1,883 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Alien Lab</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bowlby+One&family=Rubik:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+/* Direction: 2000s TV-cartoon lab. Ink outlines + hard offset shadows are the identity motif,
+   shared by the creature art and the UI. Orange is the one accent (primary actions, active tab);
+   teal marks the current selection. Cream paper keeps the creature as the focal point. */
+:root{
+  --ink:#1d1a16; --paper:#f3e9d2; --card:#fffaf0; --muted:#5b5348;
+  --orange:#f2641c; --teal:#17707a; --teal-soft:#d4ebe8;
+  --r:14px;
+}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--paper);color:var(--ink);font:15px/1.45 Rubik,system-ui,sans-serif;min-height:100vh}
+button,input{font:inherit;color:inherit}
+:focus-visible{outline:3px solid var(--orange);outline-offset:2px}
+.wrap{max-width:1280px;margin:0 auto;padding:18px 20px 40px}
+header{display:flex;align-items:baseline;gap:14px;flex-wrap:wrap;margin-bottom:16px}
+.wordmark{font-family:"Bowlby One",Impact,sans-serif;font-size:34px;line-height:1;margin:0;letter-spacing:.5px}
+.tag{margin:0;color:var(--muted)}
+.lab{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);gap:22px;align-items:start}
+.panel{background:var(--card);border:3px solid var(--ink);border-radius:var(--r);box-shadow:6px 6px 0 var(--ink)}
+.stage{position:sticky;top:14px;overflow:hidden}
+.stage-view{display:block;width:100%;aspect-ratio:400/480;max-height:calc(100vh - 210px);border-bottom:3px solid var(--ink);background:#14373b}
+.stage-view svg{width:100%;height:100%;display:block}
+.stage-tools{padding:12px;display:flex;flex-direction:column;gap:10px}
+.namerow{display:flex;gap:8px;align-items:center}
+.namerow label{font-weight:700}
+.name{flex:1;min-width:0;min-height:44px;border:2.5px solid var(--ink);border-radius:10px;padding:6px 12px;background:#fff;font-family:"Bowlby One",Impact,sans-serif;font-size:20px}
+.actions{display:flex;flex-wrap:wrap;gap:8px}
+.btn{min-height:44px;min-width:44px;padding:8px 14px;border:2.5px solid var(--ink);border-radius:10px;background:var(--card);font-weight:700;cursor:pointer;box-shadow:3px 3px 0 var(--ink);transition:transform .08s,box-shadow .08s}
+.btn:hover{transform:translate(-1px,-1px);box-shadow:4px 4px 0 var(--ink)}
+.btn:active{transform:translate(2px,2px);box-shadow:1px 1px 0 var(--ink)}
+.btn:disabled{opacity:.45;cursor:not-allowed;transform:none;box-shadow:3px 3px 0 var(--ink)}
+.btn-primary{background:var(--orange)}
+.btn[aria-pressed="true"]{background:var(--teal-soft)}
+.console{overflow:hidden}
+.tabs{display:flex;gap:4px;background:var(--orange);border-bottom:3px solid var(--ink);padding:10px 10px 0;overflow-x:auto;scrollbar-width:none}
+.tabs::-webkit-scrollbar{display:none}
+.tab{border:3px solid var(--ink);border-bottom:none;border-radius:10px 10px 0 0;background:transparent;padding:8px 14px;min-height:44px;font-weight:700;cursor:pointer;white-space:nowrap;margin-bottom:-3px}
+.tab[aria-selected="true"]{background:var(--card)}
+.tab:not([aria-selected="true"]){border-color:transparent}
+.tabpanel{padding:16px 16px 20px}
+.tabhead{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:6px}
+.tabhead p{margin:0;color:var(--muted);font-size:14px}
+.group{margin-top:18px}
+.group h3{font-size:15px;margin:0 0 8px;display:flex;justify-content:space-between;gap:8px}
+.group h3 small{font-weight:400;color:var(--muted);font-size:13px}
+.opts{display:grid;grid-template-columns:repeat(auto-fill,minmax(78px,1fr));gap:8px}
+.opts.chips{grid-template-columns:repeat(auto-fill,minmax(52px,1fr))}
+.opts.chips.wide{grid-template-columns:repeat(auto-fill,minmax(112px,1fr))}
+.chips.wide .opt{font-size:14.5px}
+.opt{border:2px solid var(--ink);border-radius:10px;background:#fff;padding:4px 4px 5px;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:2px;min-height:44px;transition:transform .08s,box-shadow .08s}
+.opt:hover{transform:translate(-1px,-1px);box-shadow:3px 3px 0 var(--ink)}
+.opt svg{width:100%;aspect-ratio:1;display:block;border-radius:6px;background:#eef4ef}
+.opt span{font-size:12.5px;font-weight:500;line-height:1.2;text-align:center}
+.opt[aria-pressed="true"]{background:var(--teal-soft);border-color:var(--teal);box-shadow:inset 0 0 0 2px var(--teal)}
+.opt[aria-pressed="true"] span{font-weight:700}
+.opt:disabled{opacity:.4;cursor:not-allowed;transform:none;box-shadow:none}
+.chips .opt{font-weight:700;font-size:17px;justify-content:center}
+.note{font-size:13px;color:var(--muted);margin:6px 0 0}
+.range{display:grid;grid-template-columns:auto 1fr auto;gap:10px;align-items:center}
+.range span{font-size:13px;color:var(--muted);min-width:44px}
+.range span:last-child{text-align:right}
+input[type=range]{width:100%;accent-color:var(--teal);min-height:44px}
+.colors{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:8px}
+.color{display:flex;align-items:center;gap:8px;border:2px solid var(--ink);border-radius:10px;padding:4px 8px 4px 4px;background:#fff;font-size:13.5px;font-weight:500;min-height:44px;cursor:pointer}
+.color input{width:34px;height:34px;border:2px solid var(--ink);border-radius:8px;padding:0;background:none;cursor:pointer}
+.color input::-webkit-color-swatch-wrapper{padding:0}
+.color input::-webkit-color-swatch{border:none;border-radius:5px}
+.palettes{display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:8px}
+.pal{border:2px solid var(--ink);border-radius:10px;background:#fff;padding:6px;cursor:pointer;min-height:44px;text-align:left;font-size:13px;font-weight:600}
+.pal i{display:flex;height:16px;border-radius:5px;overflow:hidden;border:1.5px solid var(--ink);margin-bottom:4px}
+.pal i b{flex:1}
+.pal:hover{transform:translate(-1px,-1px);box-shadow:3px 3px 0 var(--ink)}
+dialog{border:3px solid var(--ink);border-radius:var(--r);box-shadow:8px 8px 0 var(--ink);background:var(--card);padding:0;width:min(860px,calc(100vw - 24px));max-height:calc(100vh - 40px)}
+dialog::backdrop{background:rgba(29,26,22,.55)}
+.dhead{display:flex;justify-content:space-between;align-items:center;padding:12px 16px;border-bottom:3px solid var(--ink);background:var(--orange)}
+.dhead h2{margin:0;font-family:"Bowlby One",Impact,sans-serif;font-size:22px;font-weight:400}
+.dbody{padding:16px;overflow:auto;max-height:calc(100vh - 130px)}
+.gallery{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:14px}
+.spec{border:2.5px solid var(--ink);border-radius:12px;background:#fff;overflow:hidden;display:flex;flex-direction:column}
+.spec svg{display:block;width:100%;aspect-ratio:400/480;border-bottom:2.5px solid var(--ink)}
+.spec b{padding:6px 8px 2px;font-family:"Bowlby One",Impact,sans-serif;font-weight:400;font-size:15px;overflow-wrap:anywhere}
+.spec .row{display:flex;gap:6px;padding:6px 8px 8px}
+.spec .btn{flex:1;padding:6px 8px;font-size:13.5px;box-shadow:2px 2px 0 var(--ink)}
+.empty{text-align:center;padding:30px 10px;color:var(--muted)}
+.empty strong{display:block;color:var(--ink);font-size:17px;margin-bottom:4px}
+.toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%) translateY(120px);background:var(--ink);color:var(--paper);padding:10px 16px;border-radius:10px;font-weight:500;transition:transform .2s;z-index:50;max-width:calc(100vw - 32px)}
+.toast.show{transform:translateX(-50%) translateY(0)}
+.keys{margin-top:18px;color:var(--muted);font-size:13px}
+@media (hover:none){.keys{display:none}}
+kbd{border:1.5px solid var(--ink);border-bottom-width:3px;border-radius:5px;padding:0 5px;background:#fff;color:var(--ink);font:600 12px Rubik,sans-serif}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+
+/* creature idle motion: each one shows the alien is alive, and they're all off with the Motion toggle */
+.a-breathe{animation:breathe 3.4s ease-in-out infinite;transform-origin:200px 446px}
+.a-bob{animation:bob 3s ease-in-out infinite}
+.a-sway{animation:sway 2.8s ease-in-out infinite}
+.a-wiggle{animation:wiggle 2.2s ease-in-out infinite}
+.a-flap{animation:flap 1.5s ease-in-out infinite}
+.a-blink{transform-box:fill-box;transform-origin:center;animation:blink 5s infinite}
+.a-pulse{animation:pulse 2.2s ease-in-out infinite}
+.a-flicker{transform-box:fill-box;transform-origin:50% 100%;animation:flicker .45s ease-in-out infinite alternate}
+@keyframes breathe{50%{transform:scale(1.012,1.022)}}
+@keyframes bob{50%{transform:translateY(-12px)}}
+@keyframes sway{50%{transform:rotate(7deg)}}
+@keyframes wiggle{0%,100%{transform:rotate(-4deg)}50%{transform:rotate(4deg)}}
+@keyframes flap{50%{transform:rotate(-12deg)}}
+@keyframes blink{0%,93%,100%{transform:scaleY(1)}96%{transform:scaleY(.08)}}
+@keyframes pulse{50%{opacity:.5}}
+@keyframes flicker{to{transform:scale(.9,1.1)}}
+.still *, body.no-motion .stage-view *{animation:none!important}
+@media (prefers-reduced-motion:reduce){.btn,.opt{transition:none}}
+
+@media (max-width:900px){
+  .lab{grid-template-columns:minmax(0,1fr)}
+  .stage{position:static}
+  .stage-view{max-height:54vh;margin:0 auto}
+  .wordmark{font-size:28px}
+  .wrap{padding:14px 12px 32px}
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1 class="wordmark">Alien Lab</h1>
+    <p class="tag">Build a specimen part by part. Every option previews on your alien before you pick it.</p>
+  </header>
+
+  <main class="lab">
+    <section class="panel stage" aria-label="Specimen">
+      <div class="stage-view" id="stage" role="img" aria-label="Your alien"></div>
+      <div class="stage-tools">
+        <div class="namerow">
+          <label for="name">Name</label>
+          <input id="name" class="name" maxlength="28" autocomplete="off" spellcheck="false">
+          <button class="btn" id="rename" title="New random name" aria-label="New random name">Aa</button>
+        </div>
+        <div class="actions">
+          <button class="btn btn-primary" id="randomize">Randomize</button>
+          <button class="btn" id="mutate">Mutate</button>
+          <button class="btn" id="undo" aria-label="Undo">Undo</button>
+          <button class="btn" id="redo" aria-label="Redo">Redo</button>
+          <button class="btn" id="save">Save specimen</button>
+          <button class="btn" id="openGallery">Specimens</button>
+          <button class="btn" id="png">Download PNG</button>
+          <button class="btn" id="motion" aria-pressed="true">Motion</button>
+        </div>
+      </div>
+    </section>
+
+    <section class="panel console" aria-label="Parts">
+      <div class="tabs" role="tablist" id="tabs"></div>
+      <div class="tabpanel" role="tabpanel" id="panel" tabindex="0"></div>
+    </section>
+  </main>
+
+  <p class="keys"><kbd>R</kbd> randomize &nbsp; <kbd>M</kbd> mutate &nbsp; <kbd>Ctrl</kbd>+<kbd>Z</kbd> undo &nbsp; <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>Z</kbd> redo</p>
+</div>
+
+<dialog id="gallery" aria-labelledby="gTitle">
+  <div class="dhead"><h2 id="gTitle">Saved specimens</h2><button class="btn" id="closeGallery">Close</button></div>
+  <div class="dbody" id="gBody"></div>
+</dialog>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script>
+'use strict';
+const INK='#1d1a16', OUT=3.5, CX=200, G=446;
+const n1=v=>Math.round(v*10)/10;
+const P=p=>n1(p[0])+' '+n1(p[1]);
+const lerp=(a,b,t)=>a+(b-a)*t;
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+const rad=d=>d*Math.PI/180;
+const polar=(p,deg,len)=>[p[0]+Math.cos(rad(deg))*len,p[1]+Math.sin(rad(deg))*len];
+function rng(seed){let a=seed>>>0;return()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+function hex2rgb(h){h=h.replace('#','');return[0,2,4].map(i=>parseInt(h.substr(i,2),16))}
+function shade(h,amt){const f=amt<0?0:255,t=Math.abs(amt);return'#'+hex2rgb(h).map(c=>Math.round(c+(f-c)*t).toString(16).padStart(2,'0')).join('')}
+
+/* ---------- geometry primitives ---------- */
+function closed(pts){
+  const n=pts.length;let d='M'+P(pts[0]);
+  for(let i=0;i<n;i++){
+    const p0=pts[(i-1+n)%n],p1=pts[i],p2=pts[(i+1)%n],p3=pts[(i+2)%n];
+    d+='C'+P([p1[0]+(p2[0]-p0[0])/6,p1[1]+(p2[1]-p0[1])/6])+' '+P([p2[0]-(p3[0]-p1[0])/6,p2[1]-(p3[1]-p1[1])/6])+' '+P(p2);
+  }
+  return d+'Z';
+}
+function catmull(pts,seg=10){
+  const out=[];
+  for(let i=0;i<pts.length-1;i++){
+    const p0=pts[i-1]||pts[i],p1=pts[i],p2=pts[i+1],p3=pts[i+2]||pts[i+1];
+    for(let s=0;s<seg;s++){
+      const t=s/seg,t2=t*t,t3=t2*t;
+      out.push([0,1].map(k=>.5*(2*p1[k]+(-p0[k]+p2[k])*t+(2*p0[k]-5*p1[k]+4*p2[k]-p3[k])*t2+(-p0[k]+3*p1[k]-3*p2[k]+p3[k])*t3)));
+    }
+  }
+  out.push(pts[pts.length-1]);return out;
+}
+/* a tapered limb through control points, widths given per control point */
+function tubeD(ctrl,w){
+  const seg=10,pts=catmull(ctrl,seg),n=pts.length,L=[],R=[];
+  for(let i=0;i<n;i++){
+    const a=pts[Math.max(0,i-1)],b=pts[Math.min(n-1,i+1)];
+    let tx=b[0]-a[0],ty=b[1]-a[1];const l=Math.hypot(tx,ty)||1;tx/=l;ty/=l;
+    const f=i/seg,k=Math.min(w.length-2,Math.floor(f)),ww=Math.max(.6,lerp(w[k],w[k+1],f-k))/2;
+    L.push([pts[i][0]-ty*ww,pts[i][1]+tx*ww]);R.push([pts[i][0]+ty*ww,pts[i][1]-tx*ww]);
+  }
+  const we=Math.max(.6,w[w.length-1]/2),ws=Math.max(.6,w[0]/2);
+  let d='M'+P(L[0]);for(let i=1;i<n;i++)d+='L'+P(L[i]);
+  d+=`A${n1(we)} ${n1(we)} 0 0 0 ${P(R[n-1])}`;
+  for(let i=n-2;i>=0;i--)d+='L'+P(R[i]);
+  return d+`A${n1(ws)} ${n1(ws)} 0 0 0 ${P(L[0])}Z`;
+}
+const path=(d,fill,extra='')=>`<path d="${d}" fill="${fill}" stroke="${INK}" stroke-width="${OUT}" stroke-linejoin="round" ${extra}/>`;
+const tube=(ctrl,w,fill,extra='')=>path(tubeD(ctrl,w),fill,extra);
+const poly=pts=>'M'+pts.map(P).join('L')+'Z';
+function vshape(cx,top,w,h,p){
+  const n=p.length,R=[];
+  for(let i=0;i<n;i++)R.push([cx+w*p[i],top+h*(i+1)/(n+1)]);
+  return closed([[cx,top],...R,[cx,top+h],...R.slice().reverse().map(([x,y])=>[2*cx-x,y])]);
+}
+function pw(p,t){const n=p.length,x=t*(n+1)-1;if(x<=0)return p[0]*Math.max(.3,1+x);if(x>=n-1)return p[n-1];const i=Math.floor(x);return lerp(p[i],p[i+1],x-i)}
+const mirror=s=>s+`<g transform="translate(${CX*2} 0) scale(-1 1)">${s}</g>`;
+const origin=(p)=>`style="transform-origin:${n1(p[0])}px ${n1(p[1])}px"`;
+
+/* ---------- part catalogue ---------- */
+const BODIES={biped:'Biped',quadruped:'Quadruped',insectoid:'Insectoid',serpent:'Serpent',blob:'Blob',floater:'Floater'};
+const TORSO={
+  hero:{label:'V-taper',p:[.92,1,.86,.7,.62,.56]},
+  round:{label:'Round',p:[.62,.9,1,.98,.88,.6]},
+  barrel:{label:'Barrel',p:[.85,1,1,1,.97,.8]},
+  pear:{label:'Pear',p:[.45,.62,.78,.92,1,.82]},
+  bell:{label:'Bell',p:[.35,.5,.66,.84,1,.98]},
+  lean:{label:'Lean',p:[.62,.74,.7,.64,.62,.55]},
+  segmented:{label:'Segmented',p:[.62,.9,1,.98,.88,.6]}
+};
+const HEAD={
+  round:{label:'Round',p:[.7,.95,1,.95,.75],a:1,ey:.42,my:.74},
+  dome:{label:'Big brain',p:[.85,1,1,.88,.62,.5],a:1.18,ey:.55,my:.82},
+  wedge:{label:'Wedge',p:[.75,1,.92,.66,.38,.12],a:1.1,ey:.36,my:.66},
+  wide:{label:'Wide',p:[.75,1,1,.95,.8],a:.72,ey:.4,my:.7},
+  bulb:{label:'Bulb',p:[.4,.7,.95,1,.85,.5],a:1.25,ey:.5,my:.78},
+  box:{label:'Block',p:[.92,1,1,1,1,.92],a:.95,ey:.4,my:.72},
+  squid:{label:'Squid',p:[.45,.8,.98,1,.96,.9],a:1.2,ey:.52,my:.9},
+  snout:{label:'Snout',p:[.6,.9,.95,.78,.62,.58,.55],a:1.12,ey:.34,my:.8}
+};
+const EYELAY={
+  1:[[0,0]],2:[[-.5,0],[.5,0]],3:[[-.58,.1],[.58,.1],[0,-.5]],4:[[-.55,-.28],[.55,-.28],[-.4,.34],[.4,.34]],
+  5:[[-.62,.05],[.62,.05],[-.3,-.5],[.3,-.5],[0,.32]],6:[[-.66,.12],[0,.05],[.66,.12],[-.36,-.48],[.36,-.48],[0,.6]],
+  8:[[-.66,-.05],[-.22,-.1],[.22,-.1],[.66,-.05],[-.5,.42],[-.17,.38],[.17,.38],[.5,.42]]
+};
+const OPTS={
+  body:BODIES,
+  torso:Object.fromEntries(Object.entries(TORSO).map(([k,v])=>[k,v.label])),
+  head:Object.fromEntries(Object.entries(HEAD).map(([k,v])=>[k,v.label])),
+  horns:{none:'None',spikes:'Spikes',ram:'Ram',bull:'Bull',single:'Single',antlers:'Antlers',crown:'Crown'},
+  ears:{none:'None',pointy:'Pointy',round:'Round',frills:'Frills',long:'Droopy',fins:'Fins'},
+  crest:{none:'None',mohawk:'Mohawk',fin:'Fin',plume:'Flame',tuft:'Tuft'},
+  antennae:{none:'None',bobble:'Bobbles',feelers:'Feelers'},
+  eyeCount:{1:'1',2:'2',3:'3',4:'4',5:'5',6:'6',8:'8'},
+  eyeStyle:{round:'Round',slit:'Slit',angry:'Angry',sleepy:'Sleepy',compound:'Compound',void:'Void',glow:'Glowing',visor:'Visor',stalk:'Stalks'},
+  mouth:{smile:'Smile',grin:'Grin',fangs:'Fangs',shark:'Shark',beak:'Beak',mandibles:'Mandibles',tusks:'Tusks',tentacles:'Tentacles',o:'Ooh',stitch:'Stitched',none:'None'},
+  armCount:{0:'0',2:'2',4:'4',6:'6'},
+  armType:{standard:'Standard',muscle:'Muscle',spindly:'Spindly',tentacle:'Tentacle',armored:'Armored'},
+  hands:{mitt:'Mitts',claw:'Claws',pincer:'Pincers',blade:'Blades',orb:'Orbs',cannon:'Cannons',none:'None'},
+  legType:{stocky:'Stocky',digitigrade:'Bent',spindly:'Spindly',tentacle:'Tentacle'},
+  feet:{paw:'Paws',claw:'Talons',hoof:'Hooves',none:'None'},
+  tail:{none:'None',whip:'Whip',lizard:'Lizard',club:'Club',fan:'Fan',stinger:'Stinger',flame:'Flame',twin:'Twin'},
+  wings:{none:'None',bat:'Bat',insect:'Insect',feather:'Feather',energy:'Energy'},
+  back:{none:'None',spikes:'Spikes',plates:'Plates',crystals:'Crystals',quills:'Quills',tubes:'Vents'},
+  gear:{none:'None',plate:'Chest plate',pads:'Shoulders',belt:'Belt',collar:'Collar',full:'Full kit'},
+  pattern:{none:'None',spots:'Spots',stripes:'Stripes',chevrons:'Chevrons',scales:'Scales',rosettes:'Rosettes',patches:'Patches',cracks:'Lava cracks'},
+  belly:{none:'None',oval:'Oval',stripe:'Stripe',plates:'Plates'},
+  glow:{none:'None',core:'Core',veins:'Veins',both:'Both'},
+  backdrop:{tank:'Lab tank',dunes:'Dunes',void:'Deep space',paper:'Plain'}
+};
+const RANGES={
+  height:[.75,1.3],bulk:[.7,1.45],neck:[0,1],headSize:[.7,1.5],eyeSize:[.6,1.6],
+  armPose:[-1,1],limbLen:[.6,1.4],limbThick:[.6,1.7],tailLen:[.5,1.5],wingSize:[.6,1.4]
+};
+const PALETTES={
+  Swamp:{skin:'#4f8f3a',pattern:'#2e5a24',belly:'#d8e3a0',eyes:'#ffcf33',glow:'#c6ff4d',hard:'#e9dfc0'},
+  Magma:{skin:'#b8402a',pattern:'#5a1d14',belly:'#f2b36b',eyes:'#ffe14d',glow:'#ff8a1f',hard:'#3a2a26'},
+  Abyss:{skin:'#2b5e8c',pattern:'#173452',belly:'#9fd3e0',eyes:'#f6e34a',glow:'#4ff2ff',hard:'#c9d6df'},
+  Dune:{skin:'#d7a35a',pattern:'#8a5a2b',belly:'#f4e1b5',eyes:'#2bb3a0',glow:'#ffd36b',hard:'#5e4630'},
+  Frost:{skin:'#b9dcef',pattern:'#6aa0c4',belly:'#ffffff',eyes:'#2d5fbf',glow:'#8ff5ff',hard:'#eaf6ff'},
+  Toxic:{skin:'#8e5bd6',pattern:'#4b2b86',belly:'#d9c6ff',eyes:'#b6ff3b',glow:'#b6ff3b',hard:'#2b2340'},
+  Candy:{skin:'#f28db2',pattern:'#c64a7d',belly:'#ffe1ec',eyes:'#3fb6c9',glow:'#fff07a',hard:'#ffffff'},
+  Shadow:{skin:'#3a3a48',pattern:'#1f1f29',belly:'#6b6b80',eyes:'#ff3d3d',glow:'#ff3d3d',hard:'#b8b8c8'},
+  Reef:{skin:'#ff8a5c',pattern:'#ffffff',belly:'#ffd2bf',eyes:'#1d1a16',glow:'#7ff7d4',hard:'#2f6f8f'},
+  Moss:{skin:'#7a8c4e',pattern:'#c9b26a',belly:'#e8dfb8',eyes:'#ff6b3d',glow:'#ffef8a',hard:'#4a3b2a'}
+};
+const COLOR_LABELS={skin:'Skin',pattern:'Pattern',belly:'Belly',eyes:'Eyes',glow:'Glow',hard:'Horn & gear'};
+
+/* ---------- layout ---------- */
+function lay(d){
+  const L={},hg=d.height,bk=d.bulk,bt=d.body;
+  let tw=58*bk,th=96*hg;
+  if(bt==='quadruped'){tw*=1.4;th*=.72}
+  if(bt==='blob'){tw*=1.5;th*=1.2}
+  if(bt==='insectoid'){tw*=.8;th*=.85}
+  if(bt==='serpent'){tw*=.85}
+  L.tw=tw;L.th=th;L.prof=bt==='blob'?[.55,.78,.92,1,1.04,1.06]:TORSO[d.torso].p;
+  L.legLen=74*hg*d.limbLen;
+  L.tBot=bt==='biped'?G-L.legLen*.9:bt==='quadruped'?G-L.legLen*.8:bt==='insectoid'?G-L.legLen*.62:bt==='serpent'?G-64:bt==='blob'?G-2:G-74-30*hg;
+  L.tTop=L.tBot-th;
+  const hs=HEAD[d.head];L.hs=hs;
+  L.hw=44*d.headSize;L.hh=L.hw*2*hs.a*.95;
+  L.neckLen=4+d.neck*46;
+  L.hBot=L.tTop+Math.min(16,th*.15)-L.neckLen;
+  L.hTop=L.hBot-L.hh;
+  L.eyeY=L.hTop+L.hh*hs.ey;L.mouthY=L.hTop+L.hh*hs.my;
+  let extra=0;
+  if(d.horns!=='none')extra=Math.max(extra,d.horns==='antlers'||d.horns==='single'?L.hw*1.1:L.hw*.85);
+  if(d.antennae!=='none')extra=Math.max(extra,L.hw*1.05);
+  if(d.eyeStyle==='stalk')extra=Math.max(extra,46);
+  if(d.crest!=='none')extra=Math.max(extra,L.hw*.8);
+  if(d.wings!=='none')extra=Math.max(extra,L.hTop-(L.tTop+th*.22-100*d.wingSize));
+  L.extra=extra;
+  let s=Math.min(1,(G-24)/(G-(L.hTop-extra)));
+  let half=tw*1.1;
+  if(+d.armCount)half=Math.max(half,tw+66*d.limbLen*1.05);
+  if(d.wings!=='none')half=Math.max(half,tw*.35+118*d.wingSize);
+  if(d.tail!=='none'&&bt!=='serpent')half=Math.max(half,tw*.3+95*d.tailLen);
+  if(bt==='serpent')half=Math.max(half,tw*1.9);
+  if(bt==='insectoid')half=Math.max(half,tw+L.legLen*1.1);
+  s=Math.min(s,186/half);
+  L.s=s;L.half=half;return L;
+}
+const T=(L,p)=>[CX+(p[0]-CX)*L.s,G+(p[1]-G)*L.s];
+
+/* ---------- renderers ---------- */
+function torsoPaths(d,L){
+  if(d.torso==='segmented'&&d.body!=='blob'){
+    const segs=[[.0,.36,.78],[.28,.4,.92],[.6,.42,1]];
+    return segs.map(([o,h,w])=>vshape(CX,L.tTop+L.th*o,L.tw*w,L.th*h,TORSO.round.p)).reverse();
+  }
+  return[vshape(CX,L.tTop,L.tw,L.th,L.prof)];
+}
+function headPath(d,L){return vshape(CX,L.hTop,L.hw,L.hh,L.hs.p)}
+
+function patternSvg(d,L,box,seed,clip){
+  const c=d.colors,r=rng(seed),[x0,y0,w,h]=box;let s='';
+  const k=Math.max(.6,Math.min(w,h)/120);
+  switch(d.pattern){
+    case'spots':for(let i=0;i<14;i++)s+=`<circle cx="${n1(x0+r()*w)}" cy="${n1(y0+r()*h)}" r="${n1((3+r()*7)*k)}" fill="${c.pattern}"/>`;break;
+    case'stripes':for(let y=y0+8;y<y0+h;y+=20*k){const b=(r()-.5)*10;s+=`<path d="M${n1(x0-5)} ${n1(y)}Q${n1(x0+w/2)} ${n1(y+10*k+b)} ${n1(x0+w+5)} ${n1(y)}" stroke="${c.pattern}" stroke-width="${n1(7*k)}" fill="none" stroke-linecap="round"/>`}break;
+    case'chevrons':for(let y=y0+6;y<y0+h;y+=22*k)s+=`<path d="M${n1(x0-5)} ${n1(y)}L${n1(x0+w/2)} ${n1(y+16*k)}L${n1(x0+w+5)} ${n1(y)}" stroke="${c.pattern}" stroke-width="${n1(7*k)}" fill="none" stroke-linejoin="round"/>`;break;
+    case'scales':{const sz=11*k;let row=0;for(let y=y0;y<y0+h+sz;y+=sz*.8,row++)for(let x=x0-(row%2?sz/2:0);x<x0+w+sz;x+=sz)s+=`<path d="M${n1(x)} ${n1(y)}a${n1(sz/2)} ${n1(sz/2)} 0 0 0 ${n1(sz)} 0" stroke="${c.pattern}" stroke-width="2" fill="none"/>`;break}
+    case'rosettes':for(let i=0;i<11;i++){const x=x0+r()*w,y=y0+r()*h,rr=(5+r()*5)*k;s+=`<circle cx="${n1(x)}" cy="${n1(y)}" r="${n1(rr)}" fill="${shade(c.skin,-.12)}" stroke="${c.pattern}" stroke-width="${n1(3.2*k)}" stroke-dasharray="${n1(rr*1.4)} ${n1(rr*.5)}"/>`}break;
+    case'patches':for(let i=0;i<4;i++){const cx=x0+r()*w,cy=y0+r()*h,rr=(14+r()*16)*k,pts=[];for(let a=0;a<7;a++){const ang=a/7*Math.PI*2,rv=rr*(.6+r()*.5);pts.push([cx+Math.cos(ang)*rv,cy+Math.sin(ang)*rv])}s+=`<path d="${closed(pts)}" fill="${c.pattern}"/>`}break;
+    case'cracks':{let t='';for(let i=0;i<6;i++){let x=x0+r()*w,y=y0+r()*h,p=`M${n1(x)} ${n1(y)}`;for(let j=0;j<5;j++){x+=(r()-.5)*26*k;y+=(r()-.3)*20*k;p+=`L${n1(x)} ${n1(y)}`}t+=`<path d="${p}" stroke="${c.glow}" stroke-width="${n1(2.6*k)}" fill="none" stroke-linejoin="round" stroke-linecap="round"/>`}
+      s+=`<g filter="url(#${clip}-blur)" opacity=".9">${t}</g>${t}`;break}
+  }
+  return s;
+}
+function shadeSvg(d,cx,top,w,h){
+  return `<ellipse cx="${n1(cx+w*1.42)}" cy="${n1(top+h*.55)}" rx="${n1(w*.95)}" ry="${n1(h*.9)}" fill="#000" opacity=".14"/>`+
+         `<ellipse cx="${n1(cx-w*.42)}" cy="${n1(top+h*.22)}" rx="${n1(w*.17)}" ry="${n1(h*.08)}" fill="#fff" opacity=".32" transform="rotate(-20 ${n1(cx-w*.42)} ${n1(top+h*.22)})"/>`;
+}
+
+function eye(d,L,x,y,r,side,i){
+  const c=d.colors;let s='';
+  switch(d.eyeStyle){
+    case'slit':s=`<circle cx="${n1(x)}" cy="${n1(y)}" r="${n1(r)}" fill="${c.eyes}" stroke="${INK}" stroke-width="${OUT}"/><ellipse cx="${n1(x)}" cy="${n1(y)}" rx="${n1(r*.18)}" ry="${n1(r*.78)}" fill="${INK}"/><circle cx="${n1(x-r*.35)}" cy="${n1(y-r*.35)}" r="${n1(r*.16)}" fill="#fff"/>`;break;
+    case'compound':{s=`<circle cx="${n1(x)}" cy="${n1(y)}" r="${n1(r)}" fill="${shade(c.eyes,-.35)}" stroke="${INK}" stroke-width="${OUT}"/>`;
+      const g=r*.34;for(let a=-1;a<=1;a++)for(let b=-1;b<=1;b++){if(a*a+b*b>1.5)continue;s+=`<circle cx="${n1(x+a*g*1.15+(b%2?g*.5:0))}" cy="${n1(y+b*g)}" r="${n1(g*.42)}" fill="${c.eyes}" opacity=".85"/>`}
+      s+=`<ellipse cx="${n1(x-r*.35)}" cy="${n1(y-r*.4)}" rx="${n1(r*.25)}" ry="${n1(r*.14)}" fill="#fff" opacity=".8"/>`;break}
+    case'void':s=`<ellipse cx="${n1(x)}" cy="${n1(y)}" rx="${n1(r*.9)}" ry="${n1(r*1.1)}" fill="${INK}" stroke="${INK}" stroke-width="${OUT}" transform="rotate(${side*-18} ${n1(x)} ${n1(y)})"/><circle cx="${n1(x-r*.3)}" cy="${n1(y-r*.45)}" r="${n1(r*.2)}" fill="#fff"/><circle cx="${n1(x+r*.25)}" cy="${n1(y+r*.35)}" r="${n1(r*.09)}" fill="#fff"/>`;break;
+    case'glow':s=`<circle cx="${n1(x)}" cy="${n1(y)}" r="${n1(r*1.5)}" fill="${c.glow}" opacity=".45" filter="url(#ID-blur)" class="a-pulse"/><circle cx="${n1(x)}" cy="${n1(y)}" r="${n1(r)}" fill="${c.glow}" stroke="${INK}" stroke-width="${OUT}"/><circle cx="${n1(x)}" cy="${n1(y)}" r="${n1(r*.4)}" fill="#fff" opacity=".9"/>`;break;
+    default:{
+      s=`<circle cx="${n1(x)}" cy="${n1(y)}" r="${n1(r)}" fill="#fff" stroke="${INK}" stroke-width="${OUT}"/><circle cx="${n1(x+side*-r*.08)}" cy="${n1(y+r*.06)}" r="${n1(r*.6)}" fill="${c.eyes}"/><circle cx="${n1(x+side*-r*.08)}" cy="${n1(y+r*.06)}" r="${n1(r*.3)}" fill="${INK}"/><circle cx="${n1(x-r*.3)}" cy="${n1(y-r*.3)}" r="${n1(r*.15)}" fill="#fff"/>`;
+      if(d.eyeStyle==='angry'){const sx=side||1;s+=`<path d="M${n1(x-r*1.25)} ${n1(y-r*(sx>0?.15:1.25))}L${n1(x+r*1.25)} ${n1(y-r*(sx>0?1.25:.15))}L${n1(x+r*1.3)} ${n1(y-r*1.5)}L${n1(x-r*1.3)} ${n1(y-r*1.5)}Z" fill="${d.colors.skin}" stroke="${INK}" stroke-width="${OUT}" stroke-linejoin="round"/>`}
+      if(d.eyeStyle==='sleepy')s+=`<path d="M${n1(x-r*1.1)} ${n1(y-r*.05)}A${n1(r)} ${n1(r)} 0 0 1 ${n1(x+r*1.1)} ${n1(y-r*.05)}Z" fill="${shade(d.colors.skin,-.1)}" stroke="${INK}" stroke-width="${OUT}" stroke-linejoin="round"/>`;
+    }
+  }
+  return `<g class="a-blink" style="animation-delay:${n1((i*.13)%1)}s">${s}</g>`;
+}
+function eyesSvg(d,L){
+  const c=d.colors,cnt=+d.eyeCount;
+  if(d.eyeStyle==='visor'){
+    const w=L.hw*pw(L.hs.p,L.hs.ey)*.86,h=L.hw*.4*d.eyeSize,y=L.eyeY;
+    return `<rect x="${n1(CX-w)}" y="${n1(y-h/2)}" width="${n1(w*2)}" height="${n1(h)}" rx="${n1(h/2)}" fill="${c.eyes}" stroke="${INK}" stroke-width="${OUT}"/><rect x="${n1(CX-w*.7)}" y="${n1(y-h*.28)}" width="${n1(w*.9)}" height="${n1(h*.16)}" rx="${n1(h*.08)}" fill="#fff" opacity=".7"/><g class="a-pulse"><rect x="${n1(CX-w)}" y="${n1(y-h/2)}" width="${n1(w*2)}" height="${n1(h)}" rx="${n1(h/2)}" fill="#fff" opacity=".18"/></g>`;
+  }
+  const lay=EYELAY[cnt]||EYELAY[2];
+  const r=L.hw*.25*d.eyeSize*(cnt===1?1.45:cnt===2?1:cnt<=4?.72:.56);
+  let s='';
+  if(d.eyeStyle==='stalk'){
+    lay.forEach(([ox,oy],i)=>{
+      const bx=CX+ox*L.hw*.55,base=[bx,L.hTop+L.hh*.12+Math.abs(ox)*8],tip=[CX+ox*L.hw*1.05,L.hTop-24-(1-Math.abs(ox))*14+oy*10];
+      s+=`<g class="a-wiggle" style="animation-delay:${i*.3}s;transform-origin:${n1(base[0])}px ${n1(base[1])}px">`+tube([base,[lerp(base[0],tip[0],.5)+ox*6,lerp(base[1],tip[1],.55)],tip],[L.hw*.16,L.hw*.12,L.hw*.1],c.skin)+
+         eye({...d,eyeStyle:'round'},L,tip[0],tip[1],r*.85,Math.sign(ox),i)+'</g>';
+    });
+    return s;
+  }
+  lay.forEach(([ox,oy],i)=>{s+=eye(d,L,CX+ox*L.hw*.62,L.eyeY+oy*L.hw*.55,r,Math.sign(ox),i)});
+  return s;
+}
+function mouthSvg(d,L){
+  const c=d.colors,y=L.mouthY,mw=L.hw*pw(L.hs.p,L.hs.my)*.55,x=CX,dark='#3a1414';
+  switch(d.mouth){
+    case'smile':return `<path d="M${n1(x-mw)} ${n1(y-3)}Q${n1(x)} ${n1(y+mw*.6)} ${n1(x+mw)} ${n1(y-3)}" fill="none" stroke="${INK}" stroke-width="${OUT}" stroke-linecap="round"/>`;
+    case'grin':{const d1=`M${n1(x-mw)} ${n1(y-4)}Q${n1(x)} ${n1(y+mw*.9)} ${n1(x+mw)} ${n1(y-4)}Q${n1(x)} ${n1(y+mw*.12)} ${n1(x-mw)} ${n1(y-4)}Z`;
+      let t='';for(let i=-2;i<=2;i++)t+=`<line x1="${n1(x+i*mw*.3)}" y1="${n1(y-4)}" x2="${n1(x+i*mw*.3)}" y2="${n1(y+mw*.5)}" stroke="${INK}" stroke-width="2"/>`;
+      return `<path d="${d1}" fill="#fff"/>${t}<path d="${d1}" fill="none" stroke="${INK}" stroke-width="${OUT}" stroke-linejoin="round"/><path d="M${n1(x-mw*.85)} ${n1(y+mw*.12)}Q${n1(x)} ${n1(y+mw*.5)} ${n1(x+mw*.85)} ${n1(y+mw*.12)}" fill="none" stroke="${INK}" stroke-width="2"/>`}
+    case'fangs':{const f=mw*.32;return [-1,1].map(sx=>`<path d="M${n1(x+sx*mw*.55-f/2)} ${n1(y+mw*.12)}L${n1(x+sx*mw*.5)} ${n1(y+mw*.12+f*1.3)}L${n1(x+sx*mw*.55+f/2)} ${n1(y+mw*.1)}Z" fill="#fff" stroke="${INK}" stroke-width="2.5" stroke-linejoin="round"/>`).join('')+
+      `<path d="M${n1(x-mw)} ${n1(y-2)}Q${n1(x)} ${n1(y+mw*.4)} ${n1(x+mw)} ${n1(y-2)}" fill="none" stroke="${INK}" stroke-width="${OUT}" stroke-linecap="round"/>`}
+    case'shark':{const h=mw*.75,d1=`M${n1(x-mw)} ${n1(y)}Q${n1(x)} ${n1(y-h*.5)} ${n1(x+mw)} ${n1(y)}Q${n1(x)} ${n1(y+h*1.3)} ${n1(x-mw)} ${n1(y)}Z`;
+      let t='M'+n1(x-mw*.9)+' '+n1(y-h*.12);for(let i=0;i<6;i++){const xx=x-mw*.9+(i+.5)*mw*.3;t+=`L${n1(xx)} ${n1(y+h*.3)}L${n1(xx+mw*.15)} ${n1(y-h*.12)}`}
+      let b='M'+n1(x-mw*.75)+' '+n1(y+h*.5);for(let i=0;i<5;i++){const xx=x-mw*.75+(i+.5)*mw*.3;b+=`L${n1(xx)} ${n1(y+h*.12)}L${n1(xx+mw*.15)} ${n1(y+h*.5)}`}
+      return `<path d="${d1}" fill="${dark}" stroke="${INK}" stroke-width="${OUT}" stroke-linejoin="round"/><path d="${t}" fill="#fff" stroke="${INK}" stroke-width="1.5" stroke-linejoin="round"/><path d="${b}" fill="#fff" stroke="${INK}" stroke-width="1.5" stroke-linejoin="round"/>`}
+    case'beak':{const w=mw*.75,h=mw*1.1;return path(poly([[x-w,y-h*.35],[x+w,y-h*.35],[x,y+h*.55]]).replace('Z','Z'),c.hard)+`<path d="M${n1(x-w*.75)} ${n1(y-h*.1)}L${n1(x)} ${n1(y+h*.05)}L${n1(x+w*.75)} ${n1(y-h*.1)}" fill="none" stroke="${INK}" stroke-width="2.5" stroke-linejoin="round"/>`}
+    case'mandibles':return mirror(tube([[x+mw*.55,y-mw*.15],[x+mw*.95,y+mw*.35],[x+mw*.55,y+mw*.85],[x+mw*.15,y+mw*.8]],[mw*.36,mw*.32,mw*.2,2],c.hard))+`<ellipse cx="${x}" cy="${n1(y+mw*.2)}" rx="${n1(mw*.22)}" ry="${n1(mw*.14)}" fill="${dark}" stroke="${INK}" stroke-width="2.5"/>`;
+    case'tusks':return mirror(tube([[x+mw*.55,y+mw*.2],[x+mw*.8,y-mw*.15],[x+mw*.72,y-mw*.6]],[mw*.3,mw*.22,2],c.hard))+`<path d="M${n1(x-mw*.7)} ${n1(y+mw*.1)}Q${n1(x)} ${n1(y+mw*.35)} ${n1(x+mw*.7)} ${n1(y+mw*.1)}" fill="none" stroke="${INK}" stroke-width="${OUT}" stroke-linecap="round"/>`;
+    case'tentacles':{let s='';const n=5;for(let i=0;i<n;i++){const t=(i/(n-1))*2-1,bx=x+t*mw*.85,len=L.hw*(1-Math.abs(t)*.3)*1.05,b=[bx,y-mw*.2];
+      s+=`<g class="a-wiggle" style="transform-origin:${n1(b[0])}px ${n1(b[1])}px;animation-delay:${i*.25}s">`+tube([b,[bx+t*6,y+len*.4],[bx-t*4+6,y+len*.75],[bx+t*10,y+len]],[mw*.32,mw*.26,mw*.16,2],shade(c.skin,-.08))+'</g>'}
+      return s}
+    case'o':return `<ellipse cx="${x}" cy="${n1(y+mw*.1)}" rx="${n1(mw*.3)}" ry="${n1(mw*.38)}" fill="${dark}" stroke="${INK}" stroke-width="${OUT}"/>`;
+    case'stitch':{let s=`<path d="M${n1(x-mw)} ${n1(y)}L${n1(x+mw)} ${n1(y)}" stroke="${INK}" stroke-width="${OUT}" stroke-linecap="round"/>`;for(let i=-3;i<=3;i++)s+=`<line x1="${n1(x+i*mw*.27)}" y1="${n1(y-5)}" x2="${n1(x+i*mw*.27)}" y2="${n1(y+5)}" stroke="${INK}" stroke-width="2.2" stroke-linecap="round"/>`;return s}
+  }
+  return'';
+}
+function hornsSvg(d,L){
+  const c=d.colors,hw=L.hw,B=[CX+hw*.48,L.hTop+L.hh*.1];
+  switch(d.horns){
+    case'spikes':return mirror(path(poly([[B[0]-hw*.16,B[1]+6],[B[0]+hw*.38,B[1]-hw*.92],[B[0]+hw*.2,B[1]+10]]),c.hard));
+    case'ram':return mirror(tube([[B[0]-hw*.1,B[1]+4],[B[0]+hw*.45,B[1]-hw*.3],[B[0]+hw*.85,B[1]+hw*.15],[B[0]+hw*.6,B[1]+hw*.6],[B[0]+hw*.38,B[1]+hw*.35]],[hw*.36,hw*.3,hw*.22,hw*.14,hw*.08],c.hard));
+    case'bull':return mirror(tube([[B[0]-hw*.1,B[1]+8],[B[0]+hw*.55,B[1]-hw*.02],[B[0]+hw*.95,B[1]-hw*.4],[B[0]+hw*.9,B[1]-hw*.8]],[hw*.3,hw*.24,hw*.14,2],c.hard));
+    case'single':{const b=[CX,L.hTop+hw*.12];return path(poly([[b[0]-hw*.17,b[1]],[b[0],b[1]-hw*1.15],[b[0]+hw*.17,b[1]]]),c.hard)+
+      [.3,.55,.78].map(t=>`<line x1="${n1(CX-hw*.17*(1-t))}" y1="${n1(b[1]-hw*1.15*t+3)}" x2="${n1(CX+hw*.17*(1-t))}" y2="${n1(b[1]-hw*1.15*t-3)}" stroke="${INK}" stroke-width="2"/>`).join('')}
+    case'antlers':{const a=[B[0]-hw*.05,B[1]+4],m=[B[0]+hw*.3,B[1]-hw*.5],tip=[B[0]+hw*.45,B[1]-hw*1.05];
+      return mirror(tube([a,m,tip],[hw*.17,hw*.12,3],c.hard)+tube([m,[m[0]+hw*.35,m[1]-hw*.15],[m[0]+hw*.55,m[1]-hw*.45]],[hw*.1,hw*.08,2.5],c.hard)+tube([[lerp(a[0],m[0],.5),lerp(a[1],m[1],.5)],[a[0]-hw*.05,m[1]-hw*.1],[a[0]-hw*.12,m[1]-hw*.4]],[hw*.09,hw*.07,2.5],c.hard))}
+    case'crown':{let s='';[[0,1.25],[.32,1],[.62,.85]].forEach(([o,h],i)=>{const x=CX+o*hw,y=L.hTop+(o*o)*hw*.35+5,sp=path(poly([[x-hw*.13,y+6],[x,y-hw*.42*h],[x+hw*.13,y+6]]),c.hard);s+=i?mirror(sp):sp});return s}
+  }
+  return'';
+}
+function earsSvg(d,L){
+  const c=d.colors,hw=L.hw,y=L.hTop+L.hh*.36,x=CX+hw*pw(L.hs.p,.36)*.92,inner=shade(c.skin,-.2);
+  switch(d.ears){
+    case'pointy':return mirror(path(poly([[x-6,y-hw*.25],[x+hw*.8,y-hw*.6],[x-2,y+hw*.25]]),c.skin)+`<path d="${poly([[x+2,y-hw*.12],[x+hw*.55,y-hw*.42],[x+2,y+hw*.1]])}" fill="${inner}"/>`);
+    case'round':return mirror(`<circle cx="${n1(x+hw*.12)}" cy="${n1(y-hw*.28)}" r="${n1(hw*.34)}" fill="${c.skin}" stroke="${INK}" stroke-width="${OUT}"/><circle cx="${n1(x+hw*.14)}" cy="${n1(y-hw*.26)}" r="${n1(hw*.18)}" fill="${inner}"/>`);
+    case'frills':return mirror(path(poly([[x-4,y-hw*.4],[x+hw*.7,y-hw*.75],[x+hw*.45,y-hw*.3],[x+hw*.9,y-hw*.15],[x+hw*.5,y+hw*.05],[x+hw*.75,y+hw*.4],[x-4,y+hw*.3]]),c.pattern)+
+      [[.7,-.75],[.9,-.15],[.75,.4]].map(([a,b])=>`<line x1="${n1(x)}" y1="${n1(y)}" x2="${n1(x+hw*a*.9)}" y2="${n1(y+hw*b*.9)}" stroke="${INK}" stroke-width="2"/>`).join(''));
+    case'long':return mirror(tube([[x-2,y-hw*.2],[x+hw*.45,y-hw*.05],[x+hw*.7,y+hw*.5],[x+hw*.62,y+hw*.95]],[hw*.3,hw*.36,hw*.32,hw*.2],c.skin));
+    case'fins':return mirror(path(`M${n1(x-4)} ${n1(y-hw*.3)}Q${n1(x+hw*.9)} ${n1(y-hw*.7)} ${n1(x+hw*.75)} ${n1(y+hw*.1)}Q${n1(x+hw*.4)} ${n1(y+hw*.2)} ${n1(x-4)} ${n1(y+hw*.25)}Z`,c.pattern)+
+      [-.4,-.15,.05].map(b=>`<path d="M${n1(x+2)} ${n1(y)}L${n1(x+hw*.7)} ${n1(y+hw*b)}" stroke="${INK}" stroke-width="2"/>`).join(''));
+  }
+  return'';
+}
+function crestSvg(d,L){
+  const c=d.colors,hw=L.hw,top=L.hTop;
+  switch(d.crest){
+    case'mohawk':return [[-.3,.55],[.3,.55],[0,.85]].map(([o,h])=>path(poly([[CX+o*hw-hw*.18,top+hw*.25],[CX+o*hw*1.4,top-hw*h],[CX+o*hw+hw*.18,top+hw*.25]]),c.pattern)).join('');
+    case'fin':return path(`M${n1(CX-hw*.2)} ${n1(top+hw*.3)}Q${n1(CX-hw*.25)} ${n1(top-hw*.8)} ${n1(CX+hw*.15)} ${n1(top-hw*.75)}Q${n1(CX+hw*.15)} ${n1(top-hw*.2)} ${n1(CX+hw*.2)} ${n1(top+hw*.3)}Z`,c.pattern);
+    case'plume':{const f=`M${CX} ${n1(top+hw*.3)}C${n1(CX-hw*.5)} ${n1(top)} ${n1(CX-hw*.2)} ${n1(top-hw*.5)} ${n1(CX-hw*.05)} ${n1(top-hw*.9)}C${n1(CX+hw*.05)} ${n1(top-hw*.5)} ${n1(CX+hw*.5)} ${n1(top-hw*.3)} ${CX} ${n1(top+hw*.3)}Z`;
+      return `<g class="a-flicker">${path(f,d.colors.glow)}<path d="${f}" fill="#fff" opacity=".35" transform="translate(${CX} ${n1(top+hw*.3)}) scale(.55) translate(${-CX} ${n1(-(top+hw*.3))})"/></g>`}
+    case'tuft':return [-.25,-.08,.1,.26].map((o,i)=>`<path d="M${n1(CX+o*hw)} ${n1(top+hw*.2)}Q${n1(CX+o*hw*2.4-hw*.1)} ${n1(top-hw*.4)} ${n1(CX+o*hw*3+(i%2?hw*.2:-hw*.15))} ${n1(top-hw*.55)}" stroke="${INK}" stroke-width="${hw*.1+3}" fill="none" stroke-linecap="round"/><path d="M${n1(CX+o*hw)} ${n1(top+hw*.2)}Q${n1(CX+o*hw*2.4-hw*.1)} ${n1(top-hw*.4)} ${n1(CX+o*hw*3+(i%2?hw*.2:-hw*.15))} ${n1(top-hw*.55)}" stroke="${c.pattern}" stroke-width="${n1(hw*.1)}" fill="none" stroke-linecap="round"/>`).join('');
+  }
+  return'';
+}
+function antennaeSvg(d,L){
+  const c=d.colors,hw=L.hw,b=[CX+hw*.32,L.hTop+6];
+  if(d.antennae==='bobble'){const tip=[b[0]+hw*.42,L.hTop-hw*.9];
+    return mirror(`<g class="a-wiggle" style="transform-origin:${n1(b[0])}px ${n1(b[1])}px"><path d="M${P(b)}Q${n1(b[0]-hw*.1)} ${n1(tip[1]+hw*.4)} ${P(tip)}" fill="none" stroke="${INK}" stroke-width="3.5"/><circle cx="${n1(tip[0])}" cy="${n1(tip[1])}" r="${n1(hw*.22)}" fill="${c.glow}" opacity=".5" filter="url(#ID-blur)" class="a-pulse"/><circle cx="${n1(tip[0])}" cy="${n1(tip[1])}" r="${n1(hw*.13)}" fill="${c.glow}" stroke="${INK}" stroke-width="3"/></g>`)}
+  if(d.antennae==='feelers')return mirror(`<g class="a-wiggle" style="transform-origin:${n1(b[0])}px ${n1(b[1])}px"><path d="M${P(b)}C${n1(b[0]+hw*.1)} ${n1(b[1]-hw*1.2)} ${n1(b[0]+hw*1.2)} ${n1(b[1]-hw*1.3)} ${n1(b[0]+hw*1.35)} ${n1(b[1]-hw*.5)}" fill="none" stroke="${INK}" stroke-width="3.2" stroke-linecap="round"/></g>`);
+  return'';
+}
+function backSvg(d,L){
+  const c=d.colors,{tw,th,tTop,prof}=L;let s='';
+  switch(d.back){
+    case'spikes':[.08,.24,.42,.6].forEach((t,i)=>{const x=CX+tw*pw(prof,t)*.82,y=tTop+th*t,ang=-80+t*120,len=(26-i*3)*Math.sqrt(d.bulk),w=11;
+      const tip=polar([x,y],ang,len+tw*.18);s+=path(poly([polar([x,y],ang-90,w),tip,polar([x,y],ang+90,w)]),c.hard)});return mirror(s);
+    case'plates':{let r='';[[.45,.7,-25],[.0,.95,0]].forEach(([o,h,a],i)=>{const x=CX+o*tw,y=tTop+8+o*o*10,hh=tw*.55*h;const p=path(`M${n1(x-hh*.45)} ${n1(y+8)}Q${n1(x-hh*.5)} ${n1(y-hh*.6)} ${n1(x)} ${n1(y-hh)}Q${n1(x+hh*.5)} ${n1(y-hh*.6)} ${n1(x+hh*.45)} ${n1(y+8)}Z`,c.pattern,`transform="rotate(${a*.6} ${n1(x)} ${n1(y)})"`);r+=i?p:mirror(p)});return r}
+    case'crystals':[[.1,-60,34],[.26,-25,26],[.04,-95,22]].forEach(([t,a,len])=>{const x=CX+tw*pw(prof,t)*.7,y=tTop+th*t+4,l=len+tw*.25;const pts=[polar([x,y],a-90,8),polar([x,y],a-10,l*.75),polar([x,y],a,l),polar([x,y],a+12,l*.7),polar([x,y],a+90,8)];
+      s+=path(poly(pts),c.glow,'opacity=".92"')+`<path d="M${P([x,y])}L${P(polar([x,y],a,l))}" stroke="#fff" stroke-width="2" opacity=".6"/>`});return mirror(s);
+    case'quills':for(let i=0;i<7;i++){const t=.02+i*.09,x=CX+tw*pw(prof,t)*.75,y=tTop+th*t+5,ang=-88+i*17,len=tw*.5+30-i*2,e=polar([x,y],ang,len);
+      s+=`<path d="M${P([x,y])}L${P(e)}" stroke="${INK}" stroke-width="6.5" stroke-linecap="round"/><path d="M${P([x,y])}L${P(e)}" stroke="${c.hard}" stroke-width="2.8" stroke-linecap="round"/>`}return mirror(s);
+    case'tubes':{const x=CX+tw*.5,y=tTop+10,h=th*.2+30,w=tw*.18+5;s+=`<rect x="${n1(x-w/2)}" y="${n1(y-h)}" width="${n1(w)}" height="${n1(h+10)}" rx="4" fill="${c.hard}" stroke="${INK}" stroke-width="${OUT}" transform="rotate(14 ${n1(x)} ${n1(y)})"/>`+
+      `<ellipse cx="${n1(x)}" cy="${n1(y-h)}" rx="${n1(w*.55)}" ry="${n1(w*.25)}" fill="${c.glow}" stroke="${INK}" stroke-width="3" transform="rotate(14 ${n1(x)} ${n1(y)})"/><g class="a-flicker"><ellipse cx="${n1(x)}" cy="${n1(y-h-w*.6)}" rx="${n1(w*.35)}" ry="${n1(w*.7)}" fill="${c.glow}" opacity=".7" filter="url(#ID-blur)" transform="rotate(14 ${n1(x)} ${n1(y)})"/></g>`;return mirror(s)}
+  }
+  return'';
+}
+function wingsSvg(d,L){
+  const c=d.colors,ws=110*d.wingSize,A=[CX+L.tw*.3,L.tTop+L.th*.22];let s='';
+  switch(d.wings){
+    case'bat':{const wr=[A[0]+ws*.5,A[1]-ws*.62],t1=[A[0]+ws*1.05,A[1]-ws*.28],t2=[A[0]+ws*.95,A[1]+ws*.18],t3=[A[0]+ws*.55,A[1]+ws*.38],end=[A[0],A[1]+ws*.28];
+      const mem=`M${P(A)}L${P(wr)}L${P(t1)}Q${n1(t1[0]-ws*.18)} ${n1((t1[1]+t2[1])/2)} ${P(t2)}Q${n1(t2[0]-ws*.2)} ${n1((t2[1]+t3[1])/2)} ${P(t3)}Q${n1(t3[0]-ws*.2)} ${n1(t3[1]-ws*.05)} ${P(end)}Z`;
+      s=path(mem,shade(c.skin,-.25))+[t1,t2,t3].map(t=>`<path d="M${P(wr)}L${P(t)}" stroke="${INK}" stroke-width="3" stroke-linecap="round"/>`).join('')+`<path d="M${P(A)}L${P(wr)}" stroke="${INK}" stroke-width="5" stroke-linecap="round"/><circle cx="${n1(wr[0])}" cy="${n1(wr[1])}" r="5" fill="${c.hard}" stroke="${INK}" stroke-width="2.5"/>`;break}
+    case'insect':s=[[-38,ws*.62,ws*.22,-.35],[18,ws*.48,ws*.18,.15]].map(([a,rx,ry,dy])=>{const cx=A[0]+rx*.9,cy=A[1]+ws*dy;return `<ellipse cx="${n1(cx)}" cy="${n1(cy)}" rx="${n1(rx)}" ry="${n1(ry)}" fill="${c.glow}" fill-opacity=".38" stroke="${INK}" stroke-width="3" transform="rotate(${a} ${n1(A[0])} ${n1(A[1])})"/><path d="M${P(A)}L${n1(cx+rx*.8)} ${n1(cy)}" stroke="${INK}" stroke-width="1.6" opacity=".6" transform="rotate(${a} ${n1(A[0])} ${n1(A[1])})"/>`}).join('');break;
+    case'feather':for(let i=4;i>=0;i--){const ang=-62+i*20,len=ws*(1-i*.1),w=ws*.15,tip=polar(A,ang,len),m=polar(A,ang,len*.55);
+      s+=path(`M${P(A)}Q${P(polar(m,ang-90,w))} ${P(tip)}Q${P(polar(m,ang+90,w))} ${P(A)}Z`,i%2?c.pattern:shade(c.skin,-.12))}break;
+    case'energy':{const sh=`M${P(A)}Q${n1(A[0]+ws*.5)} ${n1(A[1]-ws*.85)} ${n1(A[0]+ws*1.1)} ${n1(A[1]-ws*.55)}Q${n1(A[0]+ws*.7)} ${n1(A[1]-ws*.2)} ${n1(A[0]+ws*.95)} ${n1(A[1]+ws*.15)}Q${n1(A[0]+ws*.45)} ${n1(A[1]+ws*.05)} ${n1(A[0])} ${n1(A[1]+ws*.3)}Z`;
+      s=`<path d="${sh}" fill="${c.glow}" opacity=".55" filter="url(#ID-blur)" class="a-pulse"/><path d="${sh}" fill="${c.glow}" fill-opacity=".5" stroke="${shade(c.glow,.5)}" stroke-width="2.5"/>`;break}
+    default:return'';
+  }
+  return mirror(`<g class="a-flap" ${origin(A)}>${s}</g>`);
+}
+function tailSvg(d,L){
+  if(d.tail==='none'||d.body==='serpent')return'';
+  const c=d.colors,b=[CX+L.tw*.25,L.tBot-L.th*.15],len=95*d.tailLen*Math.sqrt(d.height),w0=16*Math.sqrt(d.bulk)*d.limbThick**.4;
+  const base=(dy=0,k=1)=>[b,[b[0]+len*.45*k,b[1]+len*.18+dy],[b[0]+len*.85*k,b[1]-len*.05+dy],[b[0]+len*k,b[1]-len*.42+dy]];
+  let s='';const pts=base(),end=pts[3];
+  switch(d.tail){
+    case'whip':s=tube(pts,[w0,w0*.6,w0*.3,1.2],c.skin);break;
+    case'lizard':s=tube(pts,[w0*1.7,w0*1.2,w0*.65,1.5],c.skin);break;
+    case'club':s=tube(pts,[w0*1.4,w0,w0*.7,w0*.6],c.skin);for(let a=0;a<360;a+=60){s+=path(poly([polar(end,a-25,w0*.9),polar(end,a,w0*2.1),polar(end,a+25,w0*.9)]),c.hard)}s+=`<circle cx="${n1(end[0])}" cy="${n1(end[1])}" r="${n1(w0*1.2)}" fill="${c.hard}" stroke="${INK}" stroke-width="${OUT}"/>`;break;
+    case'fan':{s=tube(pts,[w0*1.2,w0*.8,w0*.5,w0*.4],c.skin);for(let i=0;i<5;i++){const a=-150+i*32,tip=polar(end,a,w0*3.2),m=polar(end,a,w0*1.8);s+=path(`M${P(end)}Q${P(polar(m,a-90,w0*.6))} ${P(tip)}Q${P(polar(m,a+90,w0*.6))} ${P(end)}Z`,i%2?c.pattern:c.glow)}break}
+    case'stinger':{const p2=[b,[b[0]+len*.5,b[1]+len*.05],[b[0]+len*.9,b[1]-len*.4],[b[0]+len*.7,b[1]-len*.95],[b[0]+len*.35,b[1]-len*1.05]];
+      s=tube(p2,[w0*1.3,w0*1.1,w0*.9,w0*.75,w0*.7],c.skin);const e=p2[4];s+=`<ellipse cx="${n1(e[0])}" cy="${n1(e[1])}" rx="${n1(w0*.9)}" ry="${n1(w0*.7)}" fill="${c.hard}" stroke="${INK}" stroke-width="${OUT}"/>`+path(poly([[e[0]-w0*.5,e[1]-w0*.4],[e[0]-w0*2,e[1]+w0*.5],[e[0]-w0*.3,e[1]+w0*.4]]),c.hard);break}
+    case'flame':{s=tube(pts,[w0*1.4,w0,w0*.65,w0*.5],c.skin);const f=`M${n1(end[0]-w0*.8)} ${n1(end[1]+w0*.3)}C${n1(end[0]-w0*1.6)} ${n1(end[1]-w0*1.5)} ${n1(end[0])} ${n1(end[1]-w0*2)} ${n1(end[0]+w0*.2)} ${n1(end[1]-w0*3.2)}C${n1(end[0]+w0*.6)} ${n1(end[1]-w0*2)} ${n1(end[0]+w0*1.8)} ${n1(end[1]-w0*1)} ${n1(end[0]+w0*.8)} ${n1(end[1]+w0*.3)}Z`;
+      s+=`<g class="a-flicker">${path(f,c.glow)}</g>`;break}
+    case'twin':s=tube(base(-12,.9),[w0,w0*.6,w0*.3,1.2],shade(c.skin,-.15))+tube(base(10,1.05),[w0,w0*.6,w0*.3,1.2],c.skin);break;
+  }
+  return `<g class="a-sway" ${origin(b)}>${s}</g>`;
+}
+function footSvg(d,E,lw,flip=1){
+  const c=d.colors,x=E[0],y=G-lw*.45;
+  switch(d.feet){
+    case'paw':return `<ellipse cx="${n1(x+flip*3)}" cy="${n1(y)}" rx="${n1(lw*1.1)}" ry="${n1(lw*.55)}" fill="${c.skin}" stroke="${INK}" stroke-width="${OUT}"/><path d="M${n1(x+flip*3-lw*.3)} ${n1(y+lw*.1)}v${n1(lw*.4)}M${n1(x+flip*3+lw*.3)} ${n1(y+lw*.1)}v${n1(lw*.4)}" stroke="${INK}" stroke-width="2"/>`;
+    case'claw':return [-1,0,1].map(k=>path(poly([[x+k*lw*.55-lw*.22,y-lw*.1],[x+k*lw*.85+flip*lw*.25,G+2],[x+k*lw*.55+lw*.22,y-lw*.1]]),c.hard)).join('')+`<ellipse cx="${n1(x)}" cy="${n1(y-lw*.15)}" rx="${n1(lw*.8)}" ry="${n1(lw*.45)}" fill="${c.skin}" stroke="${INK}" stroke-width="${OUT}"/>`;
+    case'hoof':return path(poly([[x-lw*.7,y-lw*.45],[x+lw*.7,y-lw*.45],[x+lw*.85,G+1],[x-lw*.85,G+1]]),c.hard)+`<path d="M${n1(x)} ${n1(y-lw*.2)}V${G}" stroke="${INK}" stroke-width="2.5"/>`;
+  }
+  return'';
+}
+function legsSvg(d,L){
+  const c=d.colors,bt=d.body,{tw,th,tBot,tTop,prof,legLen}=L,lw=17*d.limbThick*Math.sqrt(d.bulk);
+  const leg=(hip,len,col,far)=>{
+    const E=[hip[0]+lw*.3,G-(d.feet==='none'?lw*.4:lw*.6)-(far?8:0)];
+    let s='';
+    switch(d.legType){
+      case'digitigrade':{const k=[hip[0]+lw*.9,hip[1]+len*.38],a=[hip[0]-lw*.1,E[1]-len*.25];s=tube([hip,k,a,E],[lw*1.6,lw*1.05,lw*.72,lw*.66],col);break}
+      case'spindly':{const k=[hip[0]+lw*.8,hip[1]+len*.45];s=tube([hip,k,E],[lw*.7,lw*.48,lw*.42],col)+`<circle cx="${n1(k[0])}" cy="${n1(k[1])}" r="${n1(lw*.38)}" fill="${col}" stroke="${INK}" stroke-width="3"/>`;break}
+      case'tentacle':{const f=far?.7:1;for(let i=0;i<2;i++){const dir=i?1:-.5;s+=`<g class="a-wiggle" style="transform-origin:${n1(hip[0])}px ${n1(hip[1])}px;animation-delay:${i*.4}s">`+tube([hip,[hip[0]+dir*lw*.6,hip[1]+len*.5],[hip[0]+dir*len*.35*f,G-lw*.5],[hip[0]+dir*len*.65*f,G-lw*1.3]],[lw*1.4,lw*1.05,lw*.6,1.5],col)+'</g>'}return s}
+      default:s=tube([hip,[hip[0]+lw*.15,hip[1]+len*.5],E],[lw*1.5,lw*1.25,lw*1.1],col);
+    }
+    return s+footSvg({...d,colors:{...c,skin:col}},E,lw);
+  };
+  if(bt==='biped'){const hip=[CX+tw*pw(prof,.88)*.48,tBot-th*.08];return mirror(leg(hip,G-hip[1],c.skin))}
+  if(bt==='quadruped'){
+    const back=mirror(leg([CX+tw*.78,tBot-th*.3],G-tBot,shade(c.skin,-.22),true));
+    const front=mirror(leg([CX+tw*.42,tBot-th*.2],G-tBot,c.skin));
+    return {back,front};
+  }
+  if(bt==='insectoid'){let s='';[.42,.6,.78].forEach((t,i)=>{const b=[CX+tw*pw(prof,t)*.82,tTop+th*t],len=legLen*(1.05-i*.05),k=[b[0]+len*(.55+i*.08),b[1]-len*(.42-i*.12)],f=[b[0]+len*(.8+i*.12),G-3];
+    s+=tube([b,k,f],[lw*.75,lw*.55,lw*.3],i===1?c.skin:shade(c.skin,-.15))+`<circle cx="${n1(k[0])}" cy="${n1(k[1])}" r="${n1(lw*.36)}" fill="${c.hard}" stroke="${INK}" stroke-width="2.5"/>`});return mirror(s)}
+  if(bt==='serpent'){const w=tw;return tube([[CX,tBot-th*.3],[CX+4,G-24],[CX+w*.9,G-14],[CX+w*1.6,G-30],[CX+w*1.55,G-62],[CX+w*1.15,G-72]],[w*1.5,w*1.35,w*1.05,w*.75,w*.45,3],c.skin)}
+  if(bt==='floater'){let s='';const n=5;for(let i=0;i<n;i++){const t=i/(n-1)*2-1,b=[CX+t*tw*.6,tBot-12],len=38+30*(1-Math.abs(t));
+    s+=`<g class="a-wiggle" style="transform-origin:${n1(b[0])}px ${n1(b[1])}px;animation-delay:${i*.3}s">`+tube([b,[b[0]+t*8,b[1]+len*.5],[b[0]-t*4+5,b[1]+len]],[tw*.32,tw*.18,2],i%2?c.pattern:c.skin)+'</g>'}return s}
+  return'';
+}
+function handSvg(d,W,ang,aw){
+  const c=d.colors;
+  switch(d.hands){
+    case'mitt':return `<circle cx="${n1(W[0])}" cy="${n1(W[1])}" r="${n1(aw*1.05)}" fill="${c.skin}" stroke="${INK}" stroke-width="${OUT}"/>`+`<circle cx="${n1(polar(W,ang-75,aw*.9)[0])}" cy="${n1(polar(W,ang-75,aw*.9)[1])}" r="${n1(aw*.42)}" fill="${c.skin}" stroke="${INK}" stroke-width="3"/>`;
+    case'claw':return [-28,0,28].map(o=>{const t=polar(W,ang+o,aw*2.1);return path(poly([polar(W,ang+o-90,aw*.3),t,polar(W,ang+o+90,aw*.3)]),c.hard)}).join('')+`<circle cx="${n1(W[0])}" cy="${n1(W[1])}" r="${n1(aw*.75)}" fill="${c.skin}" stroke="${INK}" stroke-width="${OUT}"/>`;
+    case'pincer':{const b=polar(W,ang,aw*.5);return path(`M${P(polar(b,ang-90,aw*.9))}Q${P(polar(polar(b,ang-30,aw*1.8),ang-90,aw*.2))} ${P(polar(b,ang-8,aw*2.6))}Q${P(polar(b,ang-12,aw*1.3))} ${P(polar(b,ang+10,aw*.3))}Z`,c.hard)+
+      path(`M${P(polar(b,ang+90,aw*.9))}Q${P(polar(polar(b,ang+35,aw*1.6),ang+90,aw*.2))} ${P(polar(b,ang+18,aw*2.1))}Q${P(polar(b,ang+20,aw*1.1))} ${P(polar(b,ang-10,aw*.3))}Z`,c.hard)+`<circle cx="${n1(W[0])}" cy="${n1(W[1])}" r="${n1(aw*.95)}" fill="${c.hard}" stroke="${INK}" stroke-width="${OUT}"/>`}
+    case'blade':{const tip=polar(W,ang,aw*4);return path(poly([polar(W,ang-90,aw*.55),polar(polar(W,ang,aw*2.5),ang-90,aw*.65),tip,polar(W,ang+90,aw*.3)]),c.hard)+`<path d="M${P(W)}L${P(polar(W,ang,aw*3.2))}" stroke="#fff" stroke-width="2" opacity=".6"/><circle cx="${n1(W[0])}" cy="${n1(W[1])}" r="${n1(aw*.7)}" fill="${c.skin}" stroke="${INK}" stroke-width="3"/>`}
+    case'orb':{const o=polar(W,ang,aw*.6);return `<circle cx="${n1(o[0])}" cy="${n1(o[1])}" r="${n1(aw*1.9)}" fill="${c.glow}" opacity=".5" filter="url(#ID-blur)" class="a-pulse"/><circle cx="${n1(o[0])}" cy="${n1(o[1])}" r="${n1(aw*1.05)}" fill="${c.glow}" stroke="${INK}" stroke-width="${OUT}"/><circle cx="${n1(o[0]-aw*.3)}" cy="${n1(o[1]-aw*.3)}" r="${n1(aw*.3)}" fill="#fff" opacity=".8"/>`}
+    case'cannon':{const e=polar(W,ang,aw*2.6),w=aw*1.6;return tube([W,e],[w,w],c.hard)+`<circle cx="${n1(e[0])}" cy="${n1(e[1])}" r="${n1(w*.32)}" fill="${c.glow}" stroke="${INK}" stroke-width="2.5" class="a-pulse"/>`}
+  }
+  return'';
+}
+function armsSvg(d,L){
+  const n=+d.armCount;if(!n)return'';
+  const c=d.colors,{tw,th,tTop,prof}=L,len=66*d.limbLen*Math.sqrt(d.height),aw=13*d.limbThick*Math.sqrt(d.bulk),p=d.armPose;
+  const a1b=p<0?lerp(35,82,-p):lerp(35,-38,p),a2b=p<0?lerp(70,96,-p):lerp(70,-100,p);
+  let s='';
+  for(let i=n/2-1;i>=0;i--){
+    const t=.2+i*.2*(L.th>90?1:.9),S=[CX+tw*pw(prof,t)*.82,tTop+th*t],a1=a1b+i*14,a2=a2b+i*12,E=polar(S,a1,len*.5),W=polar(E,a2,len*.5),col=i?shade(c.skin,-.08*i):c.skin;
+    let a='';
+    switch(d.armType){
+      case'muscle':a=tube([S,[lerp(S[0],E[0],.5),lerp(S[1],E[1],.5)],E,[lerp(E[0],W[0],.45),lerp(E[1],W[1],.45)],W],[aw*1.5,aw*1.8,aw*1.15,aw*1.65,aw*1.15],col);break;
+      case'spindly':{const E2=polar(S,a1,len*.6),W2=polar(E2,a2,len*.6);a=tube([S,E2,W2],[aw*.65,aw*.45,aw*.4],col)+`<circle cx="${n1(E2[0])}" cy="${n1(E2[1])}" r="${n1(aw*.38)}" fill="${col}" stroke="${INK}" stroke-width="3"/>`;s+=a+handSvg(d,W2,a2,aw*.65);continue}
+      case'tentacle':{const pts=[S];let q=S,ang=a1;for(let k=0;k<4;k++){q=polar(q,ang,len*.32);pts.push(q);ang+=(a2-a1)*.5+(k%2?-28:28)}
+        s+=`<g class="a-wiggle" style="transform-origin:${n1(S[0])}px ${n1(S[1])}px;animation-delay:${i*.35}s">`+tube(pts,[aw*1.3,aw*1.05,aw*.75,aw*.45,1.5],col)+'</g>';continue}
+      case'armored':a=tube([S,E,W],[aw*1.25,aw*1.05,aw*.95],col)+[[S,E,.55],[E,W,.5]].map(([u,v,t])=>{const m=[lerp(u[0],v[0],t),lerp(u[1],v[1],t)],ang=Math.atan2(v[1]-u[1],v[0]-u[0])*180/Math.PI;return `<rect x="${n1(m[0]-len*.16)}" y="${n1(m[1]-aw*.8)}" width="${n1(len*.32)}" height="${n1(aw*1.6)}" rx="${n1(aw*.5)}" fill="${c.hard}" stroke="${INK}" stroke-width="3" transform="rotate(${n1(ang)} ${n1(m[0])} ${n1(m[1])})"/>`}).join('');break;
+      default:a=tube([S,E,W],[aw*1.25,aw*1.02,aw*.92],col);
+    }
+    s+=a+handSvg(d,W,a2,aw);
+  }
+  return mirror(s);
+}
+function gearSvg(d,L,which){
+  const g=d.gear,c=d.colors,{tw,th,tTop}=L,has=k=>g===k||g==='full'&&k!=='collar';
+  if(which==='under'){
+    let s='';
+    if(has('plate')){const top=tTop+th*.12,h=th*.42,w=tw*pw(L.prof,.3)*.72;s+=path(vshape(CX,top,w,h,[.95,1,.95,.8,.55]),c.hard)+`<path d="M${CX} ${n1(top+4)}V${n1(top+h-8)}" stroke="${INK}" stroke-width="2.5"/>`+[-1,1].map(k=>`<circle cx="${n1(CX+k*w*.6)}" cy="${n1(top+h*.25)}" r="2.6" fill="${INK}"/>`).join('')}
+    if(has('belt')){const y=tTop+th*.78;s+=`<rect x="${n1(CX-tw*1.2)}" y="${n1(y-7)}" width="${n1(tw*2.4)}" height="14" fill="${c.hard}" stroke="${INK}" stroke-width="3" clip-path="url(#ID-ct)"/><rect x="${n1(CX-9)}" y="${n1(y-9)}" width="18" height="18" rx="3" fill="${c.glow}" stroke="${INK}" stroke-width="3"/>`}
+    if(g==='collar')s+=`<ellipse cx="${CX}" cy="${n1(tTop+th*.06)}" rx="${n1(L.hw*.75)}" ry="${n1(L.hw*.22)}" fill="${c.hard}" stroke="${INK}" stroke-width="${OUT}"/><circle cx="${CX}" cy="${n1(tTop+th*.06+L.hw*.2)}" r="6" fill="${c.glow}" stroke="${INK}" stroke-width="2.5"/>`;
+    return s;
+  }
+  if(has('pads')&&+d.armCount){const S=[CX+tw*pw(L.prof,.2)*.82,tTop+th*.2],r=Math.min(tw*.36+6,30);return mirror(`<path d="M${n1(S[0]-r)} ${n1(S[1]+r*.35)}A${n1(r)} ${n1(r*.9)} 0 0 1 ${n1(S[0]+r)} ${n1(S[1]+r*.35)}Z" fill="${c.hard}" stroke="${INK}" stroke-width="${OUT}" stroke-linejoin="round"/><path d="M${n1(S[0]-r*.6)} ${n1(S[1]-r*.05)}A${n1(r*.7)} ${n1(r*.6)} 0 0 1 ${n1(S[0]+r*.6)} ${n1(S[1]-r*.05)}" fill="none" stroke="${INK}" stroke-width="2"/>`)}
+  return'';
+}
+function bellySvg(d,L){
+  const c=d.colors,{tw,th,tTop,tBot}=L;
+  switch(d.belly){
+    case'oval':return `<ellipse cx="${CX}" cy="${n1(tTop+th*.62)}" rx="${n1(tw*.52)}" ry="${n1(th*.33)}" fill="${c.belly}"/>`;
+    case'stripe':return `<rect x="${n1(CX-tw*.28)}" y="${n1(tTop+th*.15)}" width="${n1(tw*.56)}" height="${n1(th)}" rx="${n1(tw*.28)}" fill="${c.belly}"/>`;
+    case'plates':{let s='';for(let y=tTop+th*.25;y<tBot;y+=th*.13)s+=`<rect x="${n1(CX-tw*.38)}" y="${n1(y)}" width="${n1(tw*.76)}" height="${n1(th*.11)}" rx="${n1(th*.05)}" fill="${c.belly}" stroke="${shade(c.belly,-.3)}" stroke-width="2"/>`;return s}
+  }
+  return'';
+}
+function glowSvg(d,L){
+  const c=d.colors,{tw,th,tTop}=L;let s='';
+  if(d.glow==='veins'||d.glow==='both'){const r=rng(d.seed+7);let v='';for(let i=0;i<5;i++){let x=CX+(r()-.5)*tw*.3,y=tTop+th*(.35+r()*.2),p=`M${n1(x)} ${n1(y)}`;const dir=i%2?1:-1;for(let j=0;j<4;j++){x+=dir*(6+r()*12);y+=(r()-.45)*22;p+=`L${n1(x)} ${n1(y)}`}v+=`<path d="${p}" stroke="${c.glow}" stroke-width="2.6" fill="none" stroke-linecap="round" stroke-linejoin="round"/>`}
+    s+=`<g clip-path="url(#ID-ct)"><g filter="url(#ID-blur)" class="a-pulse">${v}</g>${v}</g>`}
+  if(d.glow==='core'||d.glow==='both'){const y=tTop+th*.38,r=Math.min(tw,th)*.2;s+=`<circle cx="${CX}" cy="${n1(y)}" r="${n1(r*1.7)}" fill="${c.glow}" opacity=".6" filter="url(#ID-blur)" class="a-pulse"/><circle cx="${CX}" cy="${n1(y)}" r="${n1(r)}" fill="${c.glow}" stroke="${INK}" stroke-width="${OUT}"/><circle cx="${CX}" cy="${n1(y)}" r="${n1(r*.45)}" fill="#fff" opacity=".85"/>`}
+  return s;
+}
+function backdropSvg(d,id){
+  const r=rng(99);
+  switch(d.backdrop){
+    case'tank':return `<defs><radialGradient id="${id}-bg" cx=".5" cy=".9" r=".9"><stop offset="0" stop-color="#3fa3a0"/><stop offset=".55" stop-color="#1e5a5e"/><stop offset="1" stop-color="#123236"/></radialGradient></defs><rect width="400" height="480" fill="url(#${id}-bg)"/>`+
+      [60,340].map(x=>`<rect x="${x}" y="30" width="10" height="380" rx="5" fill="#fff" opacity=".07"/>`).join('')+`<rect x="82" y="40" width="5" height="300" rx="2.5" fill="#fff" opacity=".1"/>`+
+      `<ellipse cx="200" cy="${G+12}" rx="180" ry="30" fill="#7f8f8c" stroke="${INK}" stroke-width="3.5"/><ellipse cx="200" cy="${G+6}" rx="168" ry="24" fill="#a9b8b3"/><path d="M20 ${G+12}V480M380 ${G+12}V480" stroke="${INK}" stroke-width="3.5"/><rect x="20" y="${G+12}" width="360" height="40" fill="#7f8f8c"/>`;
+    case'dunes':return `<defs><linearGradient id="${id}-bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f6b26b"/><stop offset=".7" stop-color="#f9d9a6"/></linearGradient></defs><rect width="400" height="480" fill="url(#${id}-bg)"/><circle cx="310" cy="90" r="34" fill="#fff4d6" stroke="${INK}" stroke-width="3"/><circle cx="250" cy="60" r="13" fill="#fde6b8" stroke="${INK}" stroke-width="3"/>`+
+      `<path d="M0 340Q110 290 230 336T400 320V480H0Z" fill="#e7a35f" stroke="${INK}" stroke-width="3"/><path d="M0 420Q140 380 260 416T400 404V480H0Z" fill="#d48a45" stroke="${INK}" stroke-width="3"/>`;
+    case'void':{let st='';for(let i=0;i<60;i++)st+=`<circle cx="${n1(r()*400)}" cy="${n1(r()*400)}" r="${n1(.6+r()*1.6)}" fill="#fff" opacity="${n1(.4+r()*.6)}"/>`;
+      return `<rect width="400" height="480" fill="#141530"/>${st}<circle cx="82" cy="96" r="30" fill="#5b5fc7" stroke="${INK}" stroke-width="3"/><ellipse cx="82" cy="96" rx="52" ry="10" fill="none" stroke="#c9c2ff" stroke-width="3" transform="rotate(-18 82 96)"/>`+
+      `<path d="M0 ${G}Q200 ${G-20} 400 ${G}V480H0Z" fill="#3b3a5c" stroke="${INK}" stroke-width="3"/>`}
+    default:return `<rect width="400" height="480" fill="#f3e9d2"/><path d="M0 ${G}H400V480H0Z" fill="#e6d7b5"/><path d="M0 ${G}H400" stroke="${INK}" stroke-width="3"/>`;
+  }
+}
+
+let UID=0;
+function render(d,opt={}){
+  const id='a'+(++UID),L=lay(d),c=d.colors,bt=d.body;
+  const tPaths=torsoPaths(d,L),hP=headPath(d,L);
+  let defs=`<filter id="${id}-blur" x="-60%" y="-60%" width="220%" height="220%"><feGaussianBlur stdDeviation="5"/></filter><clipPath id="${id}-ct">${tPaths.map(p=>`<path d="${p}"/>`).join('')}</clipPath><clipPath id="${id}-ch"><path d="${hP}"/></clipPath>`;
+  const legs=legsSvg(d,L),qLegs=typeof legs==='object';
+  let body='';
+  body+=wingsSvg(d,L)+tailSvg(d,L)+backSvg(d,L);
+  if(qLegs)body+=legs.back;
+  if(bt==='serpent'||bt==='floater')body+=legs;
+  else if(!qLegs)body+=legs;
+  if(qLegs)body+=legs.front;
+  const tb=[CX-L.tw*1.1,L.tTop,L.tw*2.2,L.th];
+  body+=tPaths.map(p=>path(p,c.skin)).join('');
+  body+=`<g clip-path="url(#${id}-ct)">${bellySvg(d,L)}${patternSvg(d,L,tb,d.seed,id)}${shadeSvg(d,CX,L.tTop,L.tw,L.th)}</g>`;
+  body+=tPaths.map(p=>`<path d="${p}" fill="none" stroke="${INK}" stroke-width="${OUT}"/>`).join('');
+  body+=gearSvg(d,L,'under')+glowSvg(d,L);
+  if(L.neckLen>9)body+=tube([[CX,L.tTop+L.th*.12],[CX,L.hBot-L.hh*.12]],[L.hw*.6*Math.sqrt(d.bulk),L.hw*.5],c.skin);
+  body+=armsSvg(d,L)+gearSvg(d,L,'over');
+  let head=earsSvg(d,L)+hornsSvg(d,L)+antennaeSvg(d,L)+crestSvg(d,L);
+  head+=path(hP,c.skin);
+  const hb=[CX-L.hw*1.1,L.hTop,L.hw*2.2,L.hh];
+  head+=`<g clip-path="url(#${id}-ch)">${d.pattern==='none'?'':patternSvg({...d,pattern:d.pattern==='stripes'||d.pattern==='chevrons'?'spots':d.pattern},L,hb,d.seed+3,id)}${shadeSvg(d,CX,L.hTop,L.hw,L.hh)}</g><path d="${hP}" fill="none" stroke="${INK}" stroke-width="${OUT}"/>`;
+  head+=eyesSvg(d,L)+mouthSvg(d,L);
+  body+=head;
+  const anim=bt==='floater'?'a-bob':bt==='blob'?'a-breathe':'a-breathe';
+  const shadowRx=Math.max(L.tw*1.15,bt==='serpent'?L.tw*2:0)*L.s;
+  let creature=`<ellipse cx="${CX}" cy="${G+3}" rx="${n1(shadowRx)}" ry="${n1(shadowRx*.16+3)}" fill="#000" opacity=".25"/><g transform="translate(${CX} ${G}) scale(${n1(L.s*1000)/1000}) translate(${-CX} ${-G})"><g class="${anim}">${body}</g></g>`;
+  creature=creature.replace(/#ID-/g,'#'+id+'-');
+  let vb='0 0 400 480';
+  if(opt.view==='head'){const top=T(L,[0,L.hTop-L.extra*.9])[1],bot=T(L,[0,L.hBot+L.hw*.35])[1],w=Math.max(bot-top,L.hw*2.9*L.s,40),cy=(top+bot)/2;vb=`${n1(CX-w/2)} ${n1(cy-w/2)} ${n1(w)} ${n1(w)}`}
+  else if(opt.view==='body'){const top=T(L,[0,L.tTop-8])[1],bot=T(L,[0,L.tBot+8])[1],w=Math.max(bot-top,L.tw*2.5*L.s),cy=(top+bot)/2;vb=`${n1(CX-w/2)} ${n1(cy-w/2)} ${n1(w)} ${n1(w)}`}
+  else if(opt.view==='full'){const top=T(L,[0,L.hTop-L.extra])[1]-8,h=G+12-top,w=Math.max(h,L.half*2*L.s+16);vb=`${n1(CX-w/2)} ${n1(G+12-w/2-h/2)} ${n1(w)} ${n1(w)}`}
+  const bg=opt.backdrop?backdropSvg(d,id):'';
+  const size=opt.size?`width="${opt.size[0]}" height="${opt.size[1]}"`:'';
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${vb}" ${size} ${opt.still?'class="still"':''} aria-hidden="true"><defs>${defs}</defs>${bg}${creature}</svg>`;
+}
+
+/* ---------- state ---------- */
+const KEYS_RANDOM=['body','torso','head','horns','ears','crest','antennae','eyeCount','eyeStyle','mouth','armCount','armType','hands','legType','feet','tail','wings','back','gear','pattern','belly','glow'];
+const NONE_BIAS={horns:.35,ears:.3,crest:.6,antennae:.7,wings:.55,back:.4,gear:.55,tail:.25,glow:.35,belly:.2,pattern:.12};
+const SYL=['zor','gl','ub','vex','tha','krin','mo','quo','rax','pli','dun','ix','sha','vel','ogg','tri','bel','nax','ul','zep','kra','oo','im','gor','fen','tox','pyr','lum','squa','bri'];
+function randName(r=Math.random){let s='';const n=r()<.5?2:3;for(let i=0;i<n;i++)s+=SYL[Math.floor(r()*SYL.length)];s=s.replace(/(.)\1\1/,'$1$1');return s[0].toUpperCase()+s.slice(1)}
+const pick=(o,r=Math.random)=>{const k=Object.keys(o);return k[Math.floor(r()*k.length)]};
+function randomGene(k){
+  if(NONE_BIAS[k]!==undefined&&Math.random()<NONE_BIAS[k])return'none';
+  let v=pick(OPTS[k]);
+  if(NONE_BIAS[k]!==undefined)while(v==='none')v=pick(OPTS[k]);
+  if(k==='armCount')v=Math.random()<.55?'2':v;
+  if(k==='eyeCount')v=Math.random()<.4?'2':v;
+  return v;
+}
+function randomDNA(keep){
+  const d={};
+  KEYS_RANDOM.forEach(k=>d[k]=randomGene(k));
+  Object.entries(RANGES).forEach(([k,[a,b]])=>d[k]=n1(lerp(a,b,.15+Math.random()*.7)*100)/100);
+  d.armPose=n1((Math.random()*1.6-.9)*10)/10;
+  const pal=PALETTES[pick(PALETTES)];d.colors={...pal};
+  if(Math.random()<.3){d.colors.skin=hsl(Math.random()*360,45+Math.random()*30,45+Math.random()*15);d.colors.pattern=shade(d.colors.skin,-.35)}
+  d.seed=Math.floor(Math.random()*1e9);d.name=randName();d.backdrop=keep?.backdrop||'tank';
+  return d;
+}
+function hsl(h,s,l){s/=100;l/=100;const k=n=>(n+h/30)%12,a=s*Math.min(l,1-l),f=n=>l-a*Math.max(-1,Math.min(k(n)-3,9-k(n),1));return'#'+[f(0),f(8),f(4)].map(x=>Math.round(x*255).toString(16).padStart(2,'0')).join('')}
+
+const DEFAULT={body:'biped',torso:'hero',head:'round',horns:'spikes',ears:'pointy',crest:'none',antennae:'none',eyeCount:'3',eyeStyle:'round',mouth:'fangs',armCount:'2',armType:'muscle',hands:'claw',legType:'digitigrade',feet:'claw',tail:'lizard',wings:'none',back:'spikes',gear:'belt',pattern:'stripes',belly:'oval',glow:'core',
+  height:1,bulk:1.05,neck:.25,headSize:1,eyeSize:1,armPose:-.2,limbLen:1,limbThick:1.05,tailLen:1,wingSize:1,colors:{...PALETTES.Magma},seed:4242,name:'Pyrovex',backdrop:'tank'};
+
+const store={
+  get(k,f){try{const v=localStorage.getItem(k);return v?JSON.parse(v):f}catch(e){return f}},
+  set(k,v){try{localStorage.setItem(k,JSON.stringify(v));return true}catch(e){return false}}
+};
+function valid(d){return d&&typeof d==='object'&&d.colors&&KEYS_RANDOM.every(k=>OPTS[k][d[k]]!==undefined)}
+let dna=store.get('alienlab.current',null);if(!valid(dna))dna=structuredClone(DEFAULT);
+let hist=[JSON.stringify(dna)],hi=0;
+
+/* ---------- UI ---------- */
+const $=s=>document.querySelector(s);
+const stage=$('#stage'),panel=$('#panel'),tabsEl=$('#tabs'),nameEl=$('#name');
+const TABS=[
+  {id:'body',label:'Body',hint:'Body plan and build'},
+  {id:'head',label:'Head',hint:'Shape and what grows on it'},
+  {id:'face',label:'Face',hint:'Eyes and mouth'},
+  {id:'limbs',label:'Limbs',hint:'Arms, hands, legs and feet'},
+  {id:'extras',label:'Extras',hint:'Tail, wings, back and gear'},
+  {id:'skin',label:'Skin',hint:'Colours, markings and stage'}
+];
+const LAYOUT={
+  body:[['body','full'],['torso','body'],['r','height','Short','Tall'],['r','bulk','Slim','Hefty'],['r','neck','No neck','Long']],
+  head:[['head','head'],['r','headSize','Small','Huge'],['horns','head'],['ears','head'],['crest','head'],['antennae','head']],
+  face:[['eyeCount','chips'],['eyeStyle','head'],['r','eyeSize','Beady','Giant'],['mouth','head']],
+  limbs:[['armCount','chips'],['armType','full'],['hands','full'],['r','armPose','Down','Up'],['legType','full'],['feet','full'],['r','limbLen','Stubby','Long'],['r','limbThick','Thin','Thick']],
+  extras:[['tail','full'],['r','tailLen','Short','Long'],['wings','full'],['r','wingSize','Small','Wide'],['back','full'],['gear','full']],
+  skin:[['palette'],['colors'],['pattern','body'],['belly','body'],['glow','body'],['backdrop','chips']]
+};
+const TITLES={body:'Body plan',torso:'Torso',head:'Head shape',horns:'Horns',ears:'Ears',crest:'Crest',antennae:'Antennae',eyeCount:'Eye count',eyeStyle:'Eye style',mouth:'Mouth',armCount:'Arms',armType:'Arm type',hands:'Hands',legType:'Legs',feet:'Feet',tail:'Tail',wings:'Wings',back:'Back',gear:'Gear',pattern:'Markings',belly:'Belly',glow:'Glow',backdrop:'Stage',
+  height:'Height',bulk:'Build',neck:'Neck',headSize:'Head size',eyeSize:'Eye size',armPose:'Arm pose',limbLen:'Limb length',limbThick:'Limb thickness',tailLen:'Tail length',wingSize:'Wing span'};
+let tab='body';
+
+function disabledNote(k){
+  const b=dna.body;
+  if((k==='legType'||k==='feet')&&['serpent','blob','floater'].includes(b))return`A ${BODIES[b].toLowerCase()} has no legs.`;
+  if(k==='feet'&&(b==='insectoid'||dna.legType==='tentacle'))return b==='insectoid'?'Insectoid legs end in points.':'Tentacle legs have no feet.';
+  if(k==='tail'&&b==='serpent')return'A serpent is already all tail.';
+  if(k==='hands'&&dna.armType==='tentacle')return'Tentacle arms have no hands.';
+  if((k==='armType'||k==='hands')&&+dna.armCount===0)return'Add some arms first.';
+  if(k==='tailLen'&&(dna.tail==='none'||b==='serpent'))return'No tail to size.';
+  if(k==='wingSize'&&dna.wings==='none')return'No wings to size.';
+  if(['armPose'].includes(k)&&+dna.armCount===0)return'Add some arms first.';
+  return'';
+}
+function buildTabs(){
+  tabsEl.innerHTML=TABS.map(t=>`<button class="tab" role="tab" id="tab-${t.id}" aria-controls="panel" aria-selected="${t.id===tab}" tabindex="${t.id===tab?0:-1}" data-tab="${t.id}">${t.label}</button>`).join('');
+  panel.setAttribute('aria-labelledby','tab-'+tab);
+}
+function optButton(k,v,label,view){
+  const pressed=String(dna[k])===String(v);
+  if(view==='chips')return `<button class="opt" aria-pressed="${pressed}" data-k="${k}" data-v="${v}" ${disabledNote(k)?'disabled':''}>${label}</button>`;
+  const preview=render({...dna,[k]:v},{view,still:true});
+  return `<button class="opt" aria-pressed="${pressed}" data-k="${k}" data-v="${v}" ${disabledNote(k)?'disabled':''}>${preview}<span>${label}</span></button>`;
+}
+function buildPanel(){
+  const t=TABS.find(x=>x.id===tab);
+  let h=`<div class="tabhead"><p>${t.hint}</p><button class="btn" data-shuffle="${tab}">Shuffle ${t.label.toLowerCase()}</button></div>`;
+  LAYOUT[tab].forEach(row=>{
+    const k=row[0];
+    if(k==='r'){const [,key,lo,hi2]=row,[a,b]=RANGES[key],note=disabledNote(key);
+      h+=`<div class="group"><h3><label for="rg-${key}">${TITLES[key]}</label></h3><div class="range"><span>${lo}</span><input type="range" id="rg-${key}" data-r="${key}" min="${a}" max="${b}" step="0.01" value="${dna[key]}" ${note?'disabled':''}><span>${hi2}</span></div>${note?`<p class="note">${note}</p>`:''}</div>`;return}
+    if(k==='palette'){h+=`<div class="group"><h3>Palettes <small>Sets all six colours</small></h3><div class="palettes">`+Object.entries(PALETTES).map(([n,p])=>`<button class="pal" data-pal="${n}"><i>${['skin','pattern','belly','eyes','glow','hard'].map(c=>`<b style="background:${p[c]}"></b>`).join('')}</i>${n}</button>`).join('')+`</div></div>`;return}
+    if(k==='colors'){h+=`<div class="group"><h3>Colours</h3><div class="colors">`+Object.entries(COLOR_LABELS).map(([c,l])=>`<label class="color"><input type="color" data-c="${c}" value="${dna.colors[c]}">${l}</label>`).join('')+`</div></div>`;return}
+    const view=row[1],note=disabledNote(k);
+    h+=`<div class="group" role="group" aria-label="${TITLES[k]}"><h3>${TITLES[k]}<small>${OPTS[k][dna[k]]??''}</small></h3><div class="opts ${view==='chips'?'chips':''} ${k==='backdrop'?'wide':''}">`+Object.entries(OPTS[k]).map(([v,l])=>optButton(k,v,l,view)).join('')+`</div>${note?`<p class="note">${note}</p>`:''}</div>`;
+  });
+  const y=panel.scrollTop;panel.innerHTML=h;panel.scrollTop=y;
+}
+function drawStage(){
+  stage.innerHTML=render(dna,{backdrop:true});
+  stage.setAttribute('aria-label',`${dna.name}: ${BODIES[dna.body].toLowerCase()} with ${OPTS.head[dna.head].toLowerCase()} head, ${dna.eyeCount} ${OPTS.eyeStyle[dna.eyeStyle].toLowerCase()} eyes and ${OPTS.mouth[dna.mouth].toLowerCase()} mouth`);
+  if(document.activeElement!==nameEl)nameEl.value=dna.name;
+  $('#undo').disabled=hi===0;$('#redo').disabled=hi>=hist.length-1;
+}
+function refresh(rebuildPanel=true){drawStage();if(rebuildPanel)buildPanel();store.set('alienlab.current',dna)}
+function commit(){const s=JSON.stringify(dna);if(s===hist[hi])return;hist=hist.slice(0,hi+1);hist.push(s);if(hist.length>80)hist.shift();hi=hist.length-1;$('#undo').disabled=hi===0;$('#redo').disabled=true}
+function setGene(k,v){dna[k]=v;commit();refresh()}
+function go(dir){const n=hi+dir;if(n<0||n>=hist.length)return;hi=n;dna=JSON.parse(hist[hi]);refresh()}
+
+tabsEl.addEventListener('click',e=>{const b=e.target.closest('[data-tab]');if(!b)return;tab=b.dataset.tab;buildTabs();buildPanel();panel.scrollTop=0});
+tabsEl.addEventListener('keydown',e=>{
+  if(!['ArrowLeft','ArrowRight','Home','End'].includes(e.key))return;
+  const i=TABS.findIndex(t=>t.id===tab);let j=e.key==='ArrowLeft'?i-1:e.key==='ArrowRight'?i+1:e.key==='Home'?0:TABS.length-1;
+  j=(j+TABS.length)%TABS.length;tab=TABS[j].id;buildTabs();buildPanel();$('#tab-'+tab).focus();e.preventDefault();
+});
+panel.addEventListener('click',e=>{
+  const o=e.target.closest('[data-k]');if(o){setGene(o.dataset.k,o.dataset.v);const again=panel.querySelector(`[data-k="${o.dataset.k}"][data-v="${o.dataset.v}"]`);again&&again.focus();return}
+  const p=e.target.closest('[data-pal]');if(p){dna.colors={...PALETTES[p.dataset.pal]};commit();refresh();toast(p.dataset.pal+' palette applied');return}
+  const sh=e.target.closest('[data-shuffle]');if(sh){shuffleTab(sh.dataset.shuffle);return}
+});
+panel.addEventListener('input',e=>{
+  const r=e.target.dataset.r,c=e.target.dataset.c;
+  if(r){dna[r]=+e.target.value;drawStage()}
+  if(c){dna.colors[c]=e.target.value;drawStage()}
+});
+panel.addEventListener('change',e=>{if(e.target.dataset.r||e.target.dataset.c){commit();refresh()}});
+
+function shuffleTab(id){
+  const keys=LAYOUT[id].flatMap(r=>r[0]==='r'?[r[1]]:r[0]==='palette'||r[0]==='colors'?[]:[r[0]]).filter(k=>k!=='backdrop');
+  keys.forEach(k=>{if(RANGES[k]){const[a,b]=RANGES[k];dna[k]=Math.round(lerp(a,b,.1+Math.random()*.8)*100)/100}else dna[k]=randomGene(k)});
+  if(id==='skin'){dna.colors={...PALETTES[pick(PALETTES)]};dna.seed=Math.floor(Math.random()*1e9)}
+  commit();refresh();
+}
+function mutate(){
+  const d=structuredClone(dna),n=2+Math.floor(Math.random()*2);
+  for(let i=0;i<n;i++){const k=KEYS_RANDOM[Math.floor(Math.random()*KEYS_RANDOM.length)];d[k]=randomGene(k)}
+  Object.keys(RANGES).forEach(k=>{if(Math.random()<.4){const[a,b]=RANGES[k];d[k]=Math.round(clamp(d[k]+(Math.random()-.5)*(b-a)*.3,a,b)*100)/100}});
+  if(Math.random()<.5){const k=pick(d.colors);d.colors[k]=hsl(Math.random()*360,50+Math.random()*30,40+Math.random()*25)}
+  d.seed=Math.floor(Math.random()*1e9);
+  dna=d;commit();refresh();toast('Mutated');
+}
+$('#randomize').onclick=()=>{dna=randomDNA(dna);commit();refresh()};
+$('#mutate').onclick=mutate;
+$('#undo').onclick=()=>go(-1);$('#redo').onclick=()=>go(1);
+$('#rename').onclick=()=>{dna.name=randName();nameEl.value=dna.name;commit();refresh(false)};
+nameEl.addEventListener('input',()=>{dna.name=nameEl.value.trim()||'Unnamed';store.set('alienlab.current',dna)});
+nameEl.addEventListener('change',()=>{commit();drawStage()});
+
+const motionBtn=$('#motion');
+let motion=store.get('alienlab.motion',!matchMedia('(prefers-reduced-motion: reduce)').matches);
+function applyMotion(){document.body.classList.toggle('no-motion',!motion);motionBtn.setAttribute('aria-pressed',motion);motionBtn.textContent=motion?'Motion on':'Motion off'}
+motionBtn.onclick=()=>{motion=!motion;store.set('alienlab.motion',motion);applyMotion()};
+
+let toastT;function toast(msg){const t=$('#toast');t.textContent=msg;t.classList.add('show');clearTimeout(toastT);toastT=setTimeout(()=>t.classList.remove('show'),2200)}
+
+/* gallery */
+const gal=$('#gallery'),gBody=$('#gBody');
+function specimens(){const s=store.get('alienlab.specimens',[]);return Array.isArray(s)?s.filter(x=>valid(x.dna)):[]}
+function drawGallery(){
+  const list=specimens();
+  if(!list.length){gBody.innerHTML=`<div class="empty"><strong>No specimens saved yet</strong>Build an alien, then press Save specimen to keep it here.</div>`;return}
+  gBody.innerHTML=`<div class="gallery">`+list.map(s=>`<div class="spec">${render(s.dna,{backdrop:true,still:true})}<b>${esc(s.dna.name)}</b><div class="row"><button class="btn" data-load="${s.id}">Load</button><button class="btn" data-del="${s.id}">Delete</button></div></div>`).join('')+`</div>`;
+}
+function esc(s){return String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]))}
+$('#save').onclick=()=>{
+  const list=specimens(),id=Date.now().toString(36);
+  list.unshift({id,dna:structuredClone(dna)});
+  if(store.set('alienlab.specimens',list))toast(`${dna.name} saved (${list.length} in your collection)`);
+  else toast('Could not save: browser storage is full or blocked');
+};
+$('#openGallery').onclick=()=>{drawGallery();gal.showModal()};
+$('#closeGallery').onclick=()=>gal.close();
+gal.addEventListener('click',e=>{
+  if(e.target===gal){gal.close();return}
+  const l=e.target.closest('[data-load]'),x=e.target.closest('[data-del]');
+  if(l){const s=specimens().find(s=>s.id===l.dataset.load);if(s){dna=structuredClone(s.dna);commit();refresh();gal.close();toast(dna.name+' loaded')}}
+  if(x){
+    if(x.dataset.confirm!=='1'){x.dataset.confirm='1';x.textContent='Confirm';return}
+    store.set('alienlab.specimens',specimens().filter(s=>s.id!==x.dataset.del));drawGallery();toast('Specimen deleted');
+  }
+});
+
+/* png */
+$('#png').onclick=async()=>{
+  const btn=$('#png');btn.disabled=true;btn.textContent='Rendering…';
+  try{
+    const svg=render(dna,{backdrop:true,still:true,size:[800,960]});
+    const url=URL.createObjectURL(new Blob([svg],{type:'image/svg+xml'}));
+    const img=new Image();
+    await new Promise((res,rej)=>{img.onload=res;img.onerror=rej;img.src=url});
+    const cv=document.createElement('canvas');cv.width=800;cv.height=960;cv.getContext('2d').drawImage(img,0,0,800,960);URL.revokeObjectURL(url);
+    const blob=await new Promise(r=>cv.toBlob(r,'image/png'));
+    const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=(dna.name||'alien').replace(/[^\w-]+/g,'_')+'.png';a.click();
+    setTimeout(()=>URL.revokeObjectURL(a.href),2000);toast('PNG downloaded');
+  }catch(err){toast('Could not render the PNG in this browser')}
+  finally{btn.disabled=false;btn.textContent='Download PNG'}
+};
+
+document.addEventListener('keydown',e=>{
+  const tag=(e.target.tagName||'').toLowerCase();if(tag==='input'||gal.open)return;
+  if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='z'){go(e.shiftKey?1:-1);e.preventDefault();return}
+  if(e.ctrlKey||e.metaKey||e.altKey)return;
+  if(e.key==='r'||e.key==='R'){$('#randomize').click()}
+  if(e.key==='m'||e.key==='M')mutate();
+});
+
+applyMotion();buildTabs();refresh();
+</script>
+</body>
+</html>
