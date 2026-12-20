@@ -176,7 +176,7 @@ kbd{border:1.5px solid var(--ink);border-bottom-width:3px;border-radius:5px;padd
 
 <script>
 'use strict';
-const INK='#1d1a16', OUT=3.5, CX=200, G=446;
+const INK='#1d1a16', OUT=2.6, CX=200, G=446;
 const n1=v=>Math.round(v*10)/10;
 const P=p=>n1(p[0])+' '+n1(p[1]);
 const lerp=(a,b,t)=>a+(b-a)*t;
@@ -223,12 +223,20 @@ function tubeD(ctrl,w){
   return d+`A${n1(ws)} ${n1(ws)} 0 0 0 ${P(L[0])}Z`;
 }
 const path=(d,fill,extra='')=>`<path d="${d}" fill="${fill}" stroke="${INK}" stroke-width="${OUT}" stroke-linejoin="round" ${extra}/>`;
-const tube=(ctrl,w,fill,extra='')=>path(tubeD(ctrl,w),fill,extra);
+/* limbs get hard cel shading: a shadowed outer tube with a narrower lit tube inside it */
+const tube=(ctrl,w,fill,extra='')=>{
+  if(Math.max(...w)<6)return path(tubeD(ctrl,w),fill,extra);
+  const wi=i=>w[Math.min(i,w.length-1)];
+  const lit=tubeD(ctrl.map((p,i)=>[p[0]-wi(i)*.13,p[1]-wi(i)*.05]),w.map(v=>v*.6));
+  return path(tubeD(ctrl,w),shade(fill,-.24),extra)+`<path d="${lit}" fill="${fill}" ${extra}/>`;
+};
 const poly=pts=>'M'+pts.map(P).join('L')+'Z';
-function vshape(cx,top,w,h,p){
+function chaikin(pts){const o=[];for(let i=0;i<pts.length;i++){const a=pts[i],b=pts[(i+1)%pts.length];o.push([lerp(a[0],b[0],.2),lerp(a[1],b[1],.2)],[lerp(a[0],b[0],.8),lerp(a[1],b[1],.8)])}return o}
+function vshape(cx,top,w,h,p,sharp){
   const n=p.length,R=[];
   for(let i=0;i<n;i++)R.push([cx+w*p[i],top+h*(i+1)/(n+1)]);
-  return closed([[cx,top],...R,[cx,top+h],...R.slice().reverse().map(([x,y])=>[2*cx-x,y])]);
+  const pts=[[cx,top],...R,[cx,top+h],...R.slice().reverse().map(([x,y])=>[2*cx-x,y])];
+  return sharp?poly(chaikin(pts)):closed(pts);
 }
 function pw(p,t){const n=p.length,x=t*(n+1)-1;if(x<=0)return p[0]*Math.max(.3,1+x);if(x>=n-1)return p[n-1];const i=Math.floor(x);return lerp(p[i],p[i+1],x-i)}
 const mirror=s=>s+`<g transform="translate(${CX*2} 0) scale(-1 1)">${s}</g>`;
@@ -237,7 +245,7 @@ const origin=(p)=>`style="transform-origin:${n1(p[0])}px ${n1(p[1])}px"`;
 /* ---------- part catalogue ---------- */
 const BODIES={biped:'Biped',quadruped:'Quadruped',insectoid:'Insectoid',serpent:'Serpent',blob:'Blob',floater:'Floater'};
 const TORSO={
-  hero:{label:'V-taper',p:[.92,1,.86,.7,.62,.56]},
+  hero:{label:'V-taper',p:[.9,1.04,.92,.74,.6,.6,.58]},
   round:{label:'Round',p:[.62,.9,1,.98,.88,.6]},
   barrel:{label:'Barrel',p:[.85,1,1,1,.97,.8]},
   pear:{label:'Pear',p:[.45,.62,.78,.92,1,.82]},
@@ -246,14 +254,15 @@ const TORSO={
   segmented:{label:'Segmented',p:[.62,.9,1,.98,.88,.6]}
 };
 const HEAD={
-  round:{label:'Round',p:[.7,.95,1,.95,.75],a:1,ey:.42,my:.74},
-  dome:{label:'Big brain',p:[.85,1,1,.88,.62,.5],a:1.18,ey:.55,my:.82},
-  wedge:{label:'Wedge',p:[.75,1,.92,.66,.38,.12],a:1.1,ey:.36,my:.66},
-  wide:{label:'Wide',p:[.75,1,1,.95,.8],a:.72,ey:.4,my:.7},
-  bulb:{label:'Bulb',p:[.4,.7,.95,1,.85,.5],a:1.25,ey:.5,my:.78},
-  box:{label:'Block',p:[.92,1,1,1,1,.92],a:.95,ey:.4,my:.72},
-  squid:{label:'Squid',p:[.45,.8,.98,1,.96,.9],a:1.2,ey:.52,my:.9},
-  snout:{label:'Snout',p:[.6,.9,.95,.78,.62,.58,.55],a:1.12,ey:.34,my:.8}
+  jaw:{label:'Jawline',p:[.72,.92,1,.97,.86,.64,.4],a:1.28,ey:.42,my:.8,sharp:1},
+  skull:{label:'Skull',p:[.82,1,1,.9,.7,.5,.38],a:1.2,ey:.44,my:.8},
+  wedge:{label:'Wedge',p:[.8,1,.95,.72,.46,.22],a:1.22,ey:.36,my:.7,sharp:1},
+  crest:{label:'Crested',p:[.3,.62,.9,1,.92,.7,.42],a:1.4,ey:.56,my:.84,sharp:1},
+  dome:{label:'Big brain',p:[.9,1.02,1,.86,.62,.48],a:1.3,ey:.6,my:.86},
+  mantis:{label:'Mantis',p:[.88,1.05,1,.7,.42,.22],a:1.05,ey:.32,my:.74,sharp:1},
+  block:{label:'Block',p:[.9,1,1,.98,.95,.85],a:1.05,ey:.4,my:.76,sharp:1},
+  squid:{label:'Squid',p:[.45,.8,.98,1,.96,.9],a:1.3,ey:.5,my:.9},
+  snout:{label:'Reptile',p:[.62,.9,.95,.8,.64,.58,.52],a:1.25,ey:.32,my:.82}
 };
 const EYELAY={
   1:[[0,0]],2:[[-.5,0],[.5,0]],3:[[-.58,.1],[.58,.1],[0,-.5]],4:[[-.55,-.28],[.55,-.28],[-.4,.34],[.4,.34]],
@@ -269,18 +278,18 @@ const OPTS={
   crest:{none:'None',mohawk:'Mohawk',fin:'Fin',plume:'Flame',tuft:'Tuft'},
   antennae:{none:'None',bobble:'Bobbles',feelers:'Feelers'},
   eyeCount:{1:'1',2:'2',3:'3',4:'4',5:'5',6:'6',8:'8'},
-  eyeStyle:{round:'Round',slit:'Slit',angry:'Angry',sleepy:'Sleepy',compound:'Compound',void:'Void',glow:'Glowing',visor:'Visor',stalk:'Stalks'},
-  mouth:{smile:'Smile',grin:'Grin',fangs:'Fangs',shark:'Shark',beak:'Beak',mandibles:'Mandibles',tusks:'Tusks',tentacles:'Tentacles',o:'Ooh',stitch:'Stitched',none:'None'},
+  eyeStyle:{hero:'Solid',almond:'Almond',slit:'Slit',fierce:'Fierce',void:'Void',glow:'Glowing',compound:'Compound',visor:'Visor',round:'Round',stalk:'Stalks'},
+  mouth:{line:'Stern',smirk:'Smirk',teeth:'Clenched',fangs:'Fangs',shark:'Shark',beak:'Beak',mandibles:'Mandibles',tusks:'Tusks',tentacles:'Tentacles',grille:'Grille',none:'None'},
   armCount:{0:'0',2:'2',4:'4',6:'6'},
   armType:{standard:'Standard',muscle:'Muscle',spindly:'Spindly',tentacle:'Tentacle',armored:'Armored'},
-  hands:{mitt:'Mitts',claw:'Claws',pincer:'Pincers',blade:'Blades',orb:'Orbs',cannon:'Cannons',none:'None'},
-  legType:{stocky:'Stocky',digitigrade:'Bent',spindly:'Spindly',tentacle:'Tentacle'},
-  feet:{paw:'Paws',claw:'Talons',hoof:'Hooves',none:'None'},
+  hands:{fingers:'Fingers',fist:'Fists',claw:'Claws',pincer:'Pincers',blade:'Blades',orb:'Orbs',cannon:'Cannons',none:'None'},
+  legType:{stocky:'Strong',digitigrade:'Bent',spindly:'Spindly',tentacle:'Tentacle'},
+  feet:{boot:'Solid',claw:'Talons',hoof:'Hooves',none:'None'},
   tail:{none:'None',whip:'Whip',lizard:'Lizard',club:'Club',fan:'Fan',stinger:'Stinger',flame:'Flame',twin:'Twin'},
   wings:{none:'None',bat:'Bat',insect:'Insect',feather:'Feather',energy:'Energy'},
   back:{none:'None',spikes:'Spikes',plates:'Plates',crystals:'Crystals',quills:'Quills',tubes:'Vents'},
   gear:{none:'None',plate:'Chest plate',pads:'Shoulders',belt:'Belt',collar:'Collar',full:'Full kit'},
-  pattern:{none:'None',spots:'Spots',stripes:'Stripes',chevrons:'Chevrons',scales:'Scales',rosettes:'Rosettes',patches:'Patches',cracks:'Lava cracks'},
+  pattern:{none:'None',suit:'Two-tone',stripe:'Hero stripe',spots:'Spots',stripes:'Stripes',chevrons:'Chevrons',scales:'Scales',rosettes:'Rosettes',patches:'Patches',cracks:'Lava cracks'},
   belly:{none:'None',oval:'Oval',stripe:'Stripe',plates:'Plates'},
   glow:{none:'None',core:'Core',veins:'Veins',both:'Both'},
   backdrop:{tank:'Lab tank',dunes:'Dunes',void:'Deep space',paper:'Plain'}
@@ -290,13 +299,16 @@ const RANGES={
   armPose:[-1,1],limbLen:[.6,1.4],limbThick:[.6,1.7],tailLen:[.5,1.5],wingSize:[.6,1.4]
 };
 const PALETTES={
+  Ember:{skin:'#3a3f4a',pattern:'#eef0f2',belly:'#9aa3ad',eyes:'#ff8a1f',glow:'#ff8a1f',hard:'#5c6470'},
+  Granite:{skin:'#8a8f98',pattern:'#4a4f58',belly:'#c9ccd1',eyes:'#4fd8ff',glow:'#4fd8ff',hard:'#2f333a'},
+  Crimson:{skin:'#a3242c',pattern:'#26272c',belly:'#e6c9a8',eyes:'#f6f0a0',glow:'#ffd23f',hard:'#26272c'},
+  Cobalt:{skin:'#1f4f9c',pattern:'#f2f4f7',belly:'#9cc0ee',eyes:'#ffe04a',glow:'#ffe04a',hard:'#14213d'},
   Swamp:{skin:'#4f8f3a',pattern:'#2e5a24',belly:'#d8e3a0',eyes:'#ffcf33',glow:'#c6ff4d',hard:'#e9dfc0'},
   Magma:{skin:'#b8402a',pattern:'#5a1d14',belly:'#f2b36b',eyes:'#ffe14d',glow:'#ff8a1f',hard:'#3a2a26'},
   Abyss:{skin:'#2b5e8c',pattern:'#173452',belly:'#9fd3e0',eyes:'#f6e34a',glow:'#4ff2ff',hard:'#c9d6df'},
   Dune:{skin:'#d7a35a',pattern:'#8a5a2b',belly:'#f4e1b5',eyes:'#2bb3a0',glow:'#ffd36b',hard:'#5e4630'},
   Frost:{skin:'#b9dcef',pattern:'#6aa0c4',belly:'#ffffff',eyes:'#2d5fbf',glow:'#8ff5ff',hard:'#eaf6ff'},
   Toxic:{skin:'#8e5bd6',pattern:'#4b2b86',belly:'#d9c6ff',eyes:'#b6ff3b',glow:'#b6ff3b',hard:'#2b2340'},
-  Candy:{skin:'#f28db2',pattern:'#c64a7d',belly:'#ffe1ec',eyes:'#3fb6c9',glow:'#fff07a',hard:'#ffffff'},
   Shadow:{skin:'#3a3a48',pattern:'#1f1f29',belly:'#6b6b80',eyes:'#ff3d3d',glow:'#ff3d3d',hard:'#b8b8c8'},
   Reef:{skin:'#ff8a5c',pattern:'#ffffff',belly:'#ffd2bf',eyes:'#1d1a16',glow:'#7ff7d4',hard:'#2f6f8f'},
   Moss:{skin:'#7a8c4e',pattern:'#c9b26a',belly:'#e8dfb8',eyes:'#ff6b3d',glow:'#ffef8a',hard:'#4a3b2a'}
@@ -306,18 +318,18 @@ const COLOR_LABELS={skin:'Skin',pattern:'Pattern',belly:'Belly',eyes:'Eyes',glow
 /* ---------- layout ---------- */
 function lay(d){
   const L={},hg=d.height,bk=d.bulk,bt=d.body;
-  let tw=58*bk,th=96*hg;
+  let tw=50*bk,th=108*hg;
   if(bt==='quadruped'){tw*=1.4;th*=.72}
   if(bt==='blob'){tw*=1.5;th*=1.2}
   if(bt==='insectoid'){tw*=.8;th*=.85}
   if(bt==='serpent'){tw*=.85}
   L.tw=tw;L.th=th;L.prof=bt==='blob'?[.55,.78,.92,1,1.04,1.06]:TORSO[d.torso].p;
-  L.legLen=74*hg*d.limbLen;
+  L.legLen=104*hg*d.limbLen;
   L.tBot=bt==='biped'?G-L.legLen*.9:bt==='quadruped'?G-L.legLen*.8:bt==='insectoid'?G-L.legLen*.62:bt==='serpent'?G-64:bt==='blob'?G-2:G-74-30*hg;
   L.tTop=L.tBot-th;
   const hs=HEAD[d.head];L.hs=hs;
-  L.hw=44*d.headSize;L.hh=L.hw*2*hs.a*.95;
-  L.neckLen=4+d.neck*46;
+  L.hw=32*d.headSize;L.hh=L.hw*2*hs.a*.95;
+  L.neckLen=3+d.neck*28;
   L.hBot=L.tTop+Math.min(16,th*.15)-L.neckLen;
   L.hTop=L.hBot-L.hh;
   L.eyeY=L.hTop+L.hh*hs.ey;L.mouthY=L.hTop+L.hh*hs.my;
@@ -330,7 +342,7 @@ function lay(d){
   L.extra=extra;
   let s=Math.min(1,(G-24)/(G-(L.hTop-extra)));
   let half=tw*1.1;
-  if(+d.armCount)half=Math.max(half,tw+66*d.limbLen*1.05);
+  if(+d.armCount)half=Math.max(half,tw+86*d.limbLen*1.05);
   if(d.wings!=='none')half=Math.max(half,tw*.35+118*d.wingSize);
   if(d.tail!=='none'&&bt!=='serpent')half=Math.max(half,tw*.3+95*d.tailLen);
   if(bt==='serpent')half=Math.max(half,tw*1.9);
@@ -348,12 +360,21 @@ function torsoPaths(d,L){
   }
   return[vshape(CX,L.tTop,L.tw,L.th,L.prof)];
 }
-function headPath(d,L){return vshape(CX,L.hTop,L.hw,L.hh,L.hs.p)}
+function headPath(d,L){return vshape(CX,L.hTop,L.hw,L.hh,L.hs.p,L.hs.sharp)}
 
-function patternSvg(d,L,box,seed,clip){
+function patternSvg(d,L,box,seed,clip,part='torso'){
   const c=d.colors,r=rng(seed),[x0,y0,w,h]=box;let s='';
   const k=Math.max(.6,Math.min(w,h)/120);
+  if(part==='head'){
+    const hw=L.hw,ey=L.eyeY;
+    if(d.pattern==='suit')return `<path d="M${n1(x0)} ${n1(y0-5)}H${n1(x0+w)}V${n1(ey+hw*.3)}L${n1(CX+hw*.28)} ${n1(ey+hw*.3)}L${CX} ${n1(ey+hw*.62)}L${n1(CX-hw*.28)} ${n1(ey+hw*.3)}L${n1(x0)} ${n1(ey+hw*.3)}Z" fill="${c.pattern}"/>`;
+    if(d.pattern==='stripe')return `<path d="M${n1(CX-hw*.16)} ${n1(y0-5)}H${n1(CX+hw*.16)}V${n1(ey-hw*.35)}L${CX} ${n1(ey-hw*.12)}L${n1(CX-hw*.16)} ${n1(ey-hw*.35)}Z" fill="${c.pattern}"/>`;
+    if(d.pattern==='stripes'||d.pattern==='chevrons')d={...d,pattern:'spots'};
+  }
   switch(d.pattern){
+    case'suit':{const side=`M${n1(x0-4)} ${n1(y0-4)}L${n1(CX-L.tw*.4)} ${n1(y0-4)}Q${n1(CX-L.tw*.16)} ${n1(y0+h*.5)} ${n1(CX-L.tw*.36)} ${n1(y0+h+4)}L${n1(x0-4)} ${n1(y0+h+4)}Z`;
+      s=`<path d="${side}" fill="${c.pattern}"/><path d="${side}" fill="${c.pattern}" transform="translate(${CX*2} 0) scale(-1 1)"/>`;break}
+    case'stripe':{const sw=L.tw*.18;s=`<path d="M${n1(CX-sw)} ${n1(y0+h*.06)}L${CX} ${n1(y0+h*.16)}L${n1(CX+sw)} ${n1(y0+h*.06)}V${n1(y0+h+4)}H${n1(CX-sw)}Z" fill="${c.pattern}"/><path d="M${n1(x0)} ${n1(y0-4)}H${n1(x0+w)}V${n1(y0+h*.06)}L${CX} ${n1(y0+h*.3)}L${n1(x0)} ${n1(y0+h*.06)}Z" fill="${c.pattern}"/>`;break}
     case'spots':for(let i=0;i<14;i++)s+=`<circle cx="${n1(x0+r()*w)}" cy="${n1(y0+r()*h)}" r="${n1((3+r()*7)*k)}" fill="${c.pattern}"/>`;break;
     case'stripes':for(let y=y0+8;y<y0+h;y+=20*k){const b=(r()-.5)*10;s+=`<path d="M${n1(x0-5)} ${n1(y)}Q${n1(x0+w/2)} ${n1(y+10*k+b)} ${n1(x0+w+5)} ${n1(y)}" stroke="${c.pattern}" stroke-width="${n1(7*k)}" fill="none" stroke-linecap="round"/>`}break;
     case'chevrons':for(let y=y0+6;y<y0+h;y+=22*k)s+=`<path d="M${n1(x0-5)} ${n1(y)}L${n1(x0+w/2)} ${n1(y+16*k)}L${n1(x0+w+5)} ${n1(y)}" stroke="${c.pattern}" stroke-width="${n1(7*k)}" fill="none" stroke-linejoin="round"/>`;break;
@@ -365,27 +386,41 @@ function patternSvg(d,L,box,seed,clip){
   }
   return s;
 }
-function shadeSvg(d,cx,top,w,h){
-  return `<ellipse cx="${n1(cx+w*1.42)}" cy="${n1(top+h*.55)}" rx="${n1(w*.95)}" ry="${n1(h*.9)}" fill="#000" opacity=".14"/>`+
-         `<ellipse cx="${n1(cx-w*.42)}" cy="${n1(top+h*.22)}" rx="${n1(w*.17)}" ry="${n1(h*.08)}" fill="#fff" opacity=".32" transform="rotate(-20 ${n1(cx-w*.42)} ${n1(top+h*.22)})"/>`;
+/* hard-edged cel shading: a dark rim (outer shape minus a smaller inner copy) plus a thin highlight sliver */
+function shadeSvg(d,cx,top,w,h,p,sharp){
+  const outer=vshape(cx,top,w,h,p,sharp),inner=vshape(cx-w*.06,top+h*.05,w*.74,h*.86,p,sharp);
+  return `<path d="${outer}${inner}" fill="#000" fill-rule="evenodd" opacity=".22"/>`+
+    `<path d="M${n1(cx-w*.62)} ${n1(top+h*.2)}Q${n1(cx-w*.5)} ${n1(top+h*.08)} ${n1(cx-w*.22)} ${n1(top+h*.06)}" stroke="#fff" stroke-width="2.4" fill="none" stroke-linecap="round" opacity=".35"/>`;
+}
+function definitionSvg(d,L){
+  if(d.body==='blob'||d.body==='serpent'||d.torso==='segmented'||d.body==='insectoid')return'';
+  const{tw,th,tTop}=L,a=`stroke="${INK}" stroke-width="2" fill="none" stroke-linecap="round" opacity=".38"`;
+  const half=`<path d="M${n1(CX-tw*.66)} ${n1(tTop+th*.25)}Q${n1(CX-tw*.36)} ${n1(tTop+th*.42)} ${n1(CX-3)} ${n1(tTop+th*.34)}" ${a}/>`+
+    [.5,.62].map(t=>`<path d="M${n1(CX-tw*.24)} ${n1(tTop+th*t+2)}L${n1(CX-5)} ${n1(tTop+th*t)}" ${a}/>`).join('');
+  return `<path d="M${CX} ${n1(tTop+th*.14)}V${n1(tTop+th*.72)}" ${a}/>`+half+`<g transform="translate(${CX*2} 0) scale(-1 1)">${half}</g>`;
 }
 
+function almondD(x,y,r,s){
+  if(!s){return `M${n1(x-r*1.25)} ${n1(y)}Q${n1(x)} ${n1(y-r*1.15)} ${n1(x+r*1.25)} ${n1(y)}Q${n1(x)} ${n1(y+r*.9)} ${n1(x-r*1.25)} ${n1(y)}Z`}
+  const I=[x-s*r*1.15,y+r*.3],O=[x+s*r*1.25,y-r*.4];
+  return `M${P(I)}Q${n1(x-s*r*.1)} ${n1(y-r*1.05)} ${P(O)}Q${n1(x+s*r*.25)} ${n1(y+r*.8)} ${P(I)}Z`;
+}
 function eye(d,L,x,y,r,side,i){
-  const c=d.colors;let s='';
+  const c=d.colors,s=side,sx=s||1;let o='';
+  const brow=(lift)=>`<path d="M${n1(x-sx*r*1.35)} ${n1(y-r*(.45+lift))}L${n1(x+sx*r*1.3)} ${n1(y-r*(1.05-lift*.6))}" stroke="${INK}" stroke-width="${n1(Math.max(2.4,r*.32))}" stroke-linecap="round"/>`;
+  const al=almondD(x,y,r,s);
   switch(d.eyeStyle){
-    case'slit':s=`<circle cx="${n1(x)}" cy="${n1(y)}" r="${n1(r)}" fill="${c.eyes}" stroke="${INK}" stroke-width="${OUT}"/><ellipse cx="${n1(x)}" cy="${n1(y)}" rx="${n1(r*.18)}" ry="${n1(r*.78)}" fill="${INK}"/><circle cx="${n1(x-r*.35)}" cy="${n1(y-r*.35)}" r="${n1(r*.16)}" fill="#fff"/>`;break;
-    case'compound':{s=`<circle cx="${n1(x)}" cy="${n1(y)}" r="${n1(r)}" fill="${shade(c.eyes,-.35)}" stroke="${INK}" stroke-width="${OUT}"/>`;
-      const g=r*.34;for(let a=-1;a<=1;a++)for(let b=-1;b<=1;b++){if(a*a+b*b>1.5)continue;s+=`<circle cx="${n1(x+a*g*1.15+(b%2?g*.5:0))}" cy="${n1(y+b*g)}" r="${n1(g*.42)}" fill="${c.eyes}" opacity=".85"/>`}
-      s+=`<ellipse cx="${n1(x-r*.35)}" cy="${n1(y-r*.4)}" rx="${n1(r*.25)}" ry="${n1(r*.14)}" fill="#fff" opacity=".8"/>`;break}
-    case'void':s=`<ellipse cx="${n1(x)}" cy="${n1(y)}" rx="${n1(r*.9)}" ry="${n1(r*1.1)}" fill="${INK}" stroke="${INK}" stroke-width="${OUT}" transform="rotate(${side*-18} ${n1(x)} ${n1(y)})"/><circle cx="${n1(x-r*.3)}" cy="${n1(y-r*.45)}" r="${n1(r*.2)}" fill="#fff"/><circle cx="${n1(x+r*.25)}" cy="${n1(y+r*.35)}" r="${n1(r*.09)}" fill="#fff"/>`;break;
-    case'glow':s=`<circle cx="${n1(x)}" cy="${n1(y)}" r="${n1(r*1.5)}" fill="${c.glow}" opacity=".45" filter="url(#ID-blur)" class="a-pulse"/><circle cx="${n1(x)}" cy="${n1(y)}" r="${n1(r)}" fill="${c.glow}" stroke="${INK}" stroke-width="${OUT}"/><circle cx="${n1(x)}" cy="${n1(y)}" r="${n1(r*.4)}" fill="#fff" opacity=".9"/>`;break;
-    default:{
-      s=`<circle cx="${n1(x)}" cy="${n1(y)}" r="${n1(r)}" fill="#fff" stroke="${INK}" stroke-width="${OUT}"/><circle cx="${n1(x+side*-r*.08)}" cy="${n1(y+r*.06)}" r="${n1(r*.6)}" fill="${c.eyes}"/><circle cx="${n1(x+side*-r*.08)}" cy="${n1(y+r*.06)}" r="${n1(r*.3)}" fill="${INK}"/><circle cx="${n1(x-r*.3)}" cy="${n1(y-r*.3)}" r="${n1(r*.15)}" fill="#fff"/>`;
-      if(d.eyeStyle==='angry'){const sx=side||1;s+=`<path d="M${n1(x-r*1.25)} ${n1(y-r*(sx>0?.15:1.25))}L${n1(x+r*1.25)} ${n1(y-r*(sx>0?1.25:.15))}L${n1(x+r*1.3)} ${n1(y-r*1.5)}L${n1(x-r*1.3)} ${n1(y-r*1.5)}Z" fill="${d.colors.skin}" stroke="${INK}" stroke-width="${OUT}" stroke-linejoin="round"/>`}
-      if(d.eyeStyle==='sleepy')s+=`<path d="M${n1(x-r*1.1)} ${n1(y-r*.05)}A${n1(r)} ${n1(r)} 0 0 1 ${n1(x+r*1.1)} ${n1(y-r*.05)}Z" fill="${shade(d.colors.skin,-.1)}" stroke="${INK}" stroke-width="${OUT}" stroke-linejoin="round"/>`;
-    }
+    case'hero':o=`<path d="${al}" fill="${c.eyes}" stroke="${INK}" stroke-width="${OUT}" stroke-linejoin="round"/><path d="${almondD(x+sx*r*.05,y+r*.12,r*.62,s)}" fill="${shade(c.eyes,.35)}"/>`+brow(0);break;
+    case'almond':o=`<path d="${al}" fill="#f4f1ea" stroke="${INK}" stroke-width="${OUT}" stroke-linejoin="round"/><g clip-path="url(#ID-e${i})"><circle cx="${n1(x-sx*r*.05)}" cy="${n1(y)}" r="${n1(r*.55)}" fill="${c.eyes}"/><circle cx="${n1(x-sx*r*.05)}" cy="${n1(y)}" r="${n1(r*.26)}" fill="${INK}"/></g><clipPath id="ID-e${i}"><path d="${al}"/></clipPath>`+brow(.05);break;
+    case'slit':o=`<path d="${al}" fill="${c.eyes}" stroke="${INK}" stroke-width="${OUT}" stroke-linejoin="round"/><ellipse cx="${n1(x)}" cy="${n1(y-r*.05)}" rx="${n1(r*.14)}" ry="${n1(r*.55)}" fill="${INK}"/>`+brow(0);break;
+    case'fierce':o=`<path d="${almondD(x,y+r*.15,r*.95,s)}" fill="${c.eyes}" stroke="${INK}" stroke-width="${OUT}" stroke-linejoin="round"/>`+path(poly([[x-sx*r*1.45,y-r*.05],[x+sx*r*1.4,y-r*.85],[x+sx*r*1.5,y-r*1.4],[x-sx*r*1.4,y-r*.7]]),shade(c.skin,-.25));break;
+    case'void':o=`<path d="${almondD(x,y,r*1.08,s)}" fill="${INK}" stroke="${INK}" stroke-width="${OUT}" stroke-linejoin="round"/><circle cx="${n1(x-sx*r*.35)}" cy="${n1(y-r*.25)}" r="${n1(r*.16)}" fill="#fff" opacity=".85"/>`;break;
+    case'glow':o=`<path d="${al}" fill="${c.glow}" opacity=".55" filter="url(#ID-blur)" class="a-pulse"/><path d="${al}" fill="${c.glow}" stroke="${INK}" stroke-width="${OUT}" stroke-linejoin="round"/><path d="${almondD(x,y+r*.05,r*.5,s)}" fill="#fff" opacity=".85"/>`;break;
+    case'compound':{o=`<path d="${almondD(x,y,r*1.1,s)}" fill="${shade(c.eyes,-.4)}" stroke="${INK}" stroke-width="${OUT}" stroke-linejoin="round"/>`;
+      const g=r*.3;for(let a=-1;a<=1;a++)for(let b=-1;b<=1;b++){if(b&&a===(b>0?-sx:sx))continue;o+=`<circle cx="${n1(x+a*g*1.15+(b?g*.5:0))}" cy="${n1(y+b*g*.85)}" r="${n1(g*.38)}" fill="${c.eyes}" opacity=".8"/>`}break}
+    default:o=`<circle cx="${n1(x)}" cy="${n1(y)}" r="${n1(r*.85)}" fill="#f4f1ea" stroke="${INK}" stroke-width="${OUT}"/><circle cx="${n1(x-sx*r*.06)}" cy="${n1(y)}" r="${n1(r*.45)}" fill="${c.eyes}"/><circle cx="${n1(x-sx*r*.06)}" cy="${n1(y)}" r="${n1(r*.2)}" fill="${INK}"/>`+brow(.1);
   }
-  return `<g class="a-blink" style="animation-delay:${n1((i*.13)%1)}s">${s}</g>`;
+  return `<g class="a-blink" style="animation-delay:${n1((i*.13)%1)}s">${o}</g>`;
 }
 function eyesSvg(d,L){
   const c=d.colors,cnt=+d.eyeCount;
@@ -394,7 +429,7 @@ function eyesSvg(d,L){
     return `<rect x="${n1(CX-w)}" y="${n1(y-h/2)}" width="${n1(w*2)}" height="${n1(h)}" rx="${n1(h/2)}" fill="${c.eyes}" stroke="${INK}" stroke-width="${OUT}"/><rect x="${n1(CX-w*.7)}" y="${n1(y-h*.28)}" width="${n1(w*.9)}" height="${n1(h*.16)}" rx="${n1(h*.08)}" fill="#fff" opacity=".7"/><g class="a-pulse"><rect x="${n1(CX-w)}" y="${n1(y-h/2)}" width="${n1(w*2)}" height="${n1(h)}" rx="${n1(h/2)}" fill="#fff" opacity=".18"/></g>`;
   }
   const lay=EYELAY[cnt]||EYELAY[2];
-  const r=L.hw*.25*d.eyeSize*(cnt===1?1.45:cnt===2?1:cnt<=4?.72:.56);
+  const r=L.hw*.23*d.eyeSize*(cnt===1?1.4:cnt===2?1:cnt<=4?.74:.58);
   let s='';
   if(d.eyeStyle==='stalk'){
     lay.forEach(([ox,oy],i)=>{
@@ -404,18 +439,19 @@ function eyesSvg(d,L){
     });
     return s;
   }
-  lay.forEach(([ox,oy],i)=>{s+=eye(d,L,CX+ox*L.hw*.62,L.eyeY+oy*L.hw*.55,r,Math.sign(ox),i)});
+  lay.forEach(([ox,oy],i)=>{s+=eye(d,L,CX+ox*L.hw*.7,L.eyeY+oy*L.hw*.55,r,Math.sign(ox),i)});
   return s;
 }
 function mouthSvg(d,L){
   const c=d.colors,y=L.mouthY,mw=L.hw*pw(L.hs.p,L.hs.my)*.55,x=CX,dark='#3a1414';
   switch(d.mouth){
-    case'smile':return `<path d="M${n1(x-mw)} ${n1(y-3)}Q${n1(x)} ${n1(y+mw*.6)} ${n1(x+mw)} ${n1(y-3)}" fill="none" stroke="${INK}" stroke-width="${OUT}" stroke-linecap="round"/>`;
-    case'grin':{const d1=`M${n1(x-mw)} ${n1(y-4)}Q${n1(x)} ${n1(y+mw*.9)} ${n1(x+mw)} ${n1(y-4)}Q${n1(x)} ${n1(y+mw*.12)} ${n1(x-mw)} ${n1(y-4)}Z`;
-      let t='';for(let i=-2;i<=2;i++)t+=`<line x1="${n1(x+i*mw*.3)}" y1="${n1(y-4)}" x2="${n1(x+i*mw*.3)}" y2="${n1(y+mw*.5)}" stroke="${INK}" stroke-width="2"/>`;
-      return `<path d="${d1}" fill="#fff"/>${t}<path d="${d1}" fill="none" stroke="${INK}" stroke-width="${OUT}" stroke-linejoin="round"/><path d="M${n1(x-mw*.85)} ${n1(y+mw*.12)}Q${n1(x)} ${n1(y+mw*.5)} ${n1(x+mw*.85)} ${n1(y+mw*.12)}" fill="none" stroke="${INK}" stroke-width="2"/>`}
-    case'fangs':{const f=mw*.32;return [-1,1].map(sx=>`<path d="M${n1(x+sx*mw*.55-f/2)} ${n1(y+mw*.12)}L${n1(x+sx*mw*.5)} ${n1(y+mw*.12+f*1.3)}L${n1(x+sx*mw*.55+f/2)} ${n1(y+mw*.1)}Z" fill="#fff" stroke="${INK}" stroke-width="2.5" stroke-linejoin="round"/>`).join('')+
-      `<path d="M${n1(x-mw)} ${n1(y-2)}Q${n1(x)} ${n1(y+mw*.4)} ${n1(x+mw)} ${n1(y-2)}" fill="none" stroke="${INK}" stroke-width="${OUT}" stroke-linecap="round"/>`}
+    case'line':return `<path d="M${n1(x-mw*.8)} ${n1(y-1)}L${n1(x-mw*.25)} ${n1(y+1)}L${n1(x+mw*.25)} ${n1(y+1)}L${n1(x+mw*.8)} ${n1(y-1)}" fill="none" stroke="${INK}" stroke-width="${OUT}" stroke-linecap="round" stroke-linejoin="round"/><path d="M${n1(x-mw*.3)} ${n1(y+mw*.45)}H${n1(x+mw*.3)}" stroke="${INK}" stroke-width="1.6" opacity=".45" stroke-linecap="round"/>`;
+    case'smirk':return `<path d="M${n1(x-mw*.75)} ${n1(y+1)}Q${n1(x+mw*.1)} ${n1(y+mw*.25)} ${n1(x+mw*.8)} ${n1(y-mw*.25)}" fill="none" stroke="${INK}" stroke-width="${OUT}" stroke-linecap="round"/><path d="M${n1(x+mw*.72)} ${n1(y-mw*.45)}l${n1(mw*.12)} ${n1(mw*.28)}" stroke="${INK}" stroke-width="2" stroke-linecap="round"/>`;
+    case'teeth':{const h=mw*.42,d1=`M${n1(x-mw*.85)} ${n1(y-h/2)}H${n1(x+mw*.85)}L${n1(x+mw*.7)} ${n1(y+h/2)}H${n1(x-mw*.7)}Z`;
+      let t='';for(let i=-2;i<=2;i++)t+=`<line x1="${n1(x+i*mw*.3)}" y1="${n1(y-h/2)}" x2="${n1(x+i*mw*.28)}" y2="${n1(y+h/2)}" stroke="${INK}" stroke-width="1.5"/>`;
+      return `<path d="${d1}" fill="#f1ede2"/>${t}<path d="M${n1(x-mw*.85)} ${n1(y)}H${n1(x+mw*.85)}" stroke="${INK}" stroke-width="1.5"/><path d="${d1}" fill="none" stroke="${INK}" stroke-width="${OUT}" stroke-linejoin="round"/>`}
+    case'fangs':{const f=mw*.26;return [-1,1].map(sx=>`<path d="M${n1(x+sx*mw*.55-f/2)} ${n1(y+mw*.12)}L${n1(x+sx*mw*.5)} ${n1(y+mw*.12+f*1.3)}L${n1(x+sx*mw*.55+f/2)} ${n1(y+mw*.1)}Z" fill="#fff" stroke="${INK}" stroke-width="2.5" stroke-linejoin="round"/>`).join('')+
+      `<path d="M${n1(x-mw*.85)} ${n1(y)}Q${n1(x)} ${n1(y+mw*.22)} ${n1(x+mw*.85)} ${n1(y)}" fill="none" stroke="${INK}" stroke-width="${OUT}" stroke-linecap="round"/>`}
     case'shark':{const h=mw*.75,d1=`M${n1(x-mw)} ${n1(y)}Q${n1(x)} ${n1(y-h*.5)} ${n1(x+mw)} ${n1(y)}Q${n1(x)} ${n1(y+h*1.3)} ${n1(x-mw)} ${n1(y)}Z`;
       let t='M'+n1(x-mw*.9)+' '+n1(y-h*.12);for(let i=0;i<6;i++){const xx=x-mw*.9+(i+.5)*mw*.3;t+=`L${n1(xx)} ${n1(y+h*.3)}L${n1(xx+mw*.15)} ${n1(y-h*.12)}`}
       let b='M'+n1(x-mw*.75)+' '+n1(y+h*.5);for(let i=0;i<5;i++){const xx=x-mw*.75+(i+.5)*mw*.3;b+=`L${n1(xx)} ${n1(y+h*.12)}L${n1(xx+mw*.15)} ${n1(y+h*.5)}`}
@@ -426,8 +462,8 @@ function mouthSvg(d,L){
     case'tentacles':{let s='';const n=5;for(let i=0;i<n;i++){const t=(i/(n-1))*2-1,bx=x+t*mw*.85,len=L.hw*(1-Math.abs(t)*.3)*1.05,b=[bx,y-mw*.2];
       s+=`<g class="a-wiggle" style="transform-origin:${n1(b[0])}px ${n1(b[1])}px;animation-delay:${i*.25}s">`+tube([b,[bx+t*6,y+len*.4],[bx-t*4+6,y+len*.75],[bx+t*10,y+len]],[mw*.32,mw*.26,mw*.16,2],shade(c.skin,-.08))+'</g>'}
       return s}
-    case'o':return `<ellipse cx="${x}" cy="${n1(y+mw*.1)}" rx="${n1(mw*.3)}" ry="${n1(mw*.38)}" fill="${dark}" stroke="${INK}" stroke-width="${OUT}"/>`;
-    case'stitch':{let s=`<path d="M${n1(x-mw)} ${n1(y)}L${n1(x+mw)} ${n1(y)}" stroke="${INK}" stroke-width="${OUT}" stroke-linecap="round"/>`;for(let i=-3;i<=3;i++)s+=`<line x1="${n1(x+i*mw*.27)}" y1="${n1(y-5)}" x2="${n1(x+i*mw*.27)}" y2="${n1(y+5)}" stroke="${INK}" stroke-width="2.2" stroke-linecap="round"/>`;return s}
+    case'grille':{const w=mw*.95,h=mw*.7;let g=`<path d="M${n1(x-w)} ${n1(y-h*.45)}H${n1(x+w)}L${n1(x+w*.7)} ${n1(y+h*.6)}H${n1(x-w*.7)}Z" fill="${c.hard}" stroke="${INK}" stroke-width="${OUT}" stroke-linejoin="round"/>`;
+      for(let k=0;k<3;k++)g+=`<path d="M${n1(x-w*(.7-k*.07))} ${n1(y-h*.15+k*h*.25)}H${n1(x+w*(.7-k*.07))}" stroke="${INK}" stroke-width="2.2" stroke-linecap="round"/>`;return g}
   }
   return'';
 }
@@ -527,6 +563,7 @@ function tailSvg(d,L){
 function footSvg(d,E,lw,flip=1){
   const c=d.colors,x=E[0],y=G-lw*.45;
   switch(d.feet){
+    case'boot':{const pts=chaikin([[x-lw*.5,y-lw*1.1],[x+lw*.5,y-lw*1.1],[x+lw*1.05,G-lw*.2],[x+lw*.95,G+1],[x-lw*.85,G+1],[x-lw*.9,G-lw*.2]]);return path(poly(pts),shade(c.skin,-.2))+`<path d="${poly(chaikin([[x-lw*.35,y-lw*1],[x+lw*.25,y-lw*1],[x+lw*.6,G-lw*.3],[x-lw*.6,G-lw*.3]]))}" fill="${c.skin}"/>`}
     case'paw':return `<ellipse cx="${n1(x+flip*3)}" cy="${n1(y)}" rx="${n1(lw*1.1)}" ry="${n1(lw*.55)}" fill="${c.skin}" stroke="${INK}" stroke-width="${OUT}"/><path d="M${n1(x+flip*3-lw*.3)} ${n1(y+lw*.1)}v${n1(lw*.4)}M${n1(x+flip*3+lw*.3)} ${n1(y+lw*.1)}v${n1(lw*.4)}" stroke="${INK}" stroke-width="2"/>`;
     case'claw':return [-1,0,1].map(k=>path(poly([[x+k*lw*.55-lw*.22,y-lw*.1],[x+k*lw*.85+flip*lw*.25,G+2],[x+k*lw*.55+lw*.22,y-lw*.1]]),c.hard)).join('')+`<ellipse cx="${n1(x)}" cy="${n1(y-lw*.15)}" rx="${n1(lw*.8)}" ry="${n1(lw*.45)}" fill="${c.skin}" stroke="${INK}" stroke-width="${OUT}"/>`;
     case'hoof':return path(poly([[x-lw*.7,y-lw*.45],[x+lw*.7,y-lw*.45],[x+lw*.85,G+1],[x-lw*.85,G+1]]),c.hard)+`<path d="M${n1(x)} ${n1(y-lw*.2)}V${G}" stroke="${INK}" stroke-width="2.5"/>`;
@@ -534,7 +571,7 @@ function footSvg(d,E,lw,flip=1){
   return'';
 }
 function legsSvg(d,L){
-  const c=d.colors,bt=d.body,{tw,th,tBot,tTop,prof,legLen}=L,lw=17*d.limbThick*Math.sqrt(d.bulk);
+  const c=d.colors,bt=d.body,{tw,th,tBot,tTop,prof,legLen}=L,lw=14*d.limbThick*Math.sqrt(d.bulk);
   const leg=(hip,len,col,far)=>{
     const E=[hip[0]+lw*.3,G-(d.feet==='none'?lw*.4:lw*.6)-(far?8:0)];
     let s='';
@@ -542,9 +579,9 @@ function legsSvg(d,L){
       case'digitigrade':{const k=[hip[0]+lw*.9,hip[1]+len*.38],a=[hip[0]-lw*.1,E[1]-len*.25];s=tube([hip,k,a,E],[lw*1.6,lw*1.05,lw*.72,lw*.66],col);break}
       case'spindly':{const k=[hip[0]+lw*.8,hip[1]+len*.45];s=tube([hip,k,E],[lw*.7,lw*.48,lw*.42],col)+`<circle cx="${n1(k[0])}" cy="${n1(k[1])}" r="${n1(lw*.38)}" fill="${col}" stroke="${INK}" stroke-width="3"/>`;break}
       case'tentacle':{const f=far?.7:1;for(let i=0;i<2;i++){const dir=i?1:-.5;s+=`<g class="a-wiggle" style="transform-origin:${n1(hip[0])}px ${n1(hip[1])}px;animation-delay:${i*.4}s">`+tube([hip,[hip[0]+dir*lw*.6,hip[1]+len*.5],[hip[0]+dir*len*.35*f,G-lw*.5],[hip[0]+dir*len*.65*f,G-lw*1.3]],[lw*1.4,lw*1.05,lw*.6,1.5],col)+'</g>'}return s}
-      default:s=tube([hip,[hip[0]+lw*.15,hip[1]+len*.5],E],[lw*1.5,lw*1.25,lw*1.1],col);
+      default:s=tube([hip,[hip[0]+lw*.3,hip[1]+len*.44],[hip[0]+lw*.38,hip[1]+len*.66],E],[lw*1.65,lw*1.05,lw*1.2,lw*.78],col);
     }
-    return s+footSvg({...d,colors:{...c,skin:col}},E,lw);
+    return s+footSvg({...d,colors:{...c,skin:d.pattern==='suit'?(far?shade(c.pattern,-.22):c.pattern):col}},E,lw);
   };
   if(bt==='biped'){const hip=[CX+tw*pw(prof,.88)*.48,tBot-th*.08];return mirror(leg(hip,G-hip[1],c.skin))}
   if(bt==='quadruped'){
@@ -560,8 +597,12 @@ function legsSvg(d,L){
   return'';
 }
 function handSvg(d,W,ang,aw){
-  const c=d.colors;
+  const c={...d.colors,skin:d.pattern==='suit'?d.colors.pattern:d.colors.skin};
   switch(d.hands){
+    case'fingers':{let f='';[-20,0,20].forEach(o=>{const b=polar(W,ang+o,aw*.4);f+=tube([b,polar(b,ang+o*1.2,aw*.9),polar(b,ang+o*1.5+8,aw*1.55)],[aw*.5,aw*.42,aw*.3],c.skin)});
+      const th=polar(W,ang-80,aw*.6);f+=tube([th,polar(th,ang-45,aw*.7),polar(th,ang-20,aw*1.1)],[aw*.48,aw*.4,aw*.3],c.skin);
+      return f+`<ellipse cx="${n1(W[0])}" cy="${n1(W[1])}" rx="${n1(aw*.85)}" ry="${n1(aw*.75)}" fill="${c.skin}" stroke="${INK}" stroke-width="${OUT}" transform="rotate(${n1(ang)} ${n1(W[0])} ${n1(W[1])})"/>`}
+    case'fist':{const m=polar(W,ang,aw*.45);return `<rect x="${n1(m[0]-aw*1.05)}" y="${n1(m[1]-aw*.95)}" width="${n1(aw*2.1)}" height="${n1(aw*1.9)}" rx="${n1(aw*.55)}" fill="${c.skin}" stroke="${INK}" stroke-width="${OUT}" transform="rotate(${n1(ang)} ${n1(m[0])} ${n1(m[1])})"/><path d="M${P(polar(polar(m,ang,aw*.35),ang-90,aw*.8))}L${P(polar(polar(m,ang,aw*.35),ang+90,aw*.8))}" stroke="${INK}" stroke-width="1.8" opacity=".6"/>`}
     case'mitt':return `<circle cx="${n1(W[0])}" cy="${n1(W[1])}" r="${n1(aw*1.05)}" fill="${c.skin}" stroke="${INK}" stroke-width="${OUT}"/>`+`<circle cx="${n1(polar(W,ang-75,aw*.9)[0])}" cy="${n1(polar(W,ang-75,aw*.9)[1])}" r="${n1(aw*.42)}" fill="${c.skin}" stroke="${INK}" stroke-width="3"/>`;
     case'claw':return [-28,0,28].map(o=>{const t=polar(W,ang+o,aw*2.1);return path(poly([polar(W,ang+o-90,aw*.3),t,polar(W,ang+o+90,aw*.3)]),c.hard)}).join('')+`<circle cx="${n1(W[0])}" cy="${n1(W[1])}" r="${n1(aw*.75)}" fill="${c.skin}" stroke="${INK}" stroke-width="${OUT}"/>`;
     case'pincer':{const b=polar(W,ang,aw*.5);return path(`M${P(polar(b,ang-90,aw*.9))}Q${P(polar(polar(b,ang-30,aw*1.8),ang-90,aw*.2))} ${P(polar(b,ang-8,aw*2.6))}Q${P(polar(b,ang-12,aw*1.3))} ${P(polar(b,ang+10,aw*.3))}Z`,c.hard)+
@@ -574,7 +615,7 @@ function handSvg(d,W,ang,aw){
 }
 function armsSvg(d,L){
   const n=+d.armCount;if(!n)return'';
-  const c=d.colors,{tw,th,tTop,prof}=L,len=66*d.limbLen*Math.sqrt(d.height),aw=13*d.limbThick*Math.sqrt(d.bulk),p=d.armPose;
+  const c=d.colors,{tw,th,tTop,prof}=L,len=88*d.limbLen*Math.sqrt(d.height),aw=10.5*d.limbThick*Math.sqrt(d.bulk),p=d.armPose;
   const a1b=p<0?lerp(35,82,-p):lerp(35,-38,p),a2b=p<0?lerp(70,96,-p):lerp(70,-100,p);
   let s='';
   for(let i=n/2-1;i>=0;i--){
@@ -586,7 +627,7 @@ function armsSvg(d,L){
       case'tentacle':{const pts=[S];let q=S,ang=a1;for(let k=0;k<4;k++){q=polar(q,ang,len*.32);pts.push(q);ang+=(a2-a1)*.5+(k%2?-28:28)}
         s+=`<g class="a-wiggle" style="transform-origin:${n1(S[0])}px ${n1(S[1])}px;animation-delay:${i*.35}s">`+tube(pts,[aw*1.3,aw*1.05,aw*.75,aw*.45,1.5],col)+'</g>';continue}
       case'armored':a=tube([S,E,W],[aw*1.25,aw*1.05,aw*.95],col)+[[S,E,.55],[E,W,.5]].map(([u,v,t])=>{const m=[lerp(u[0],v[0],t),lerp(u[1],v[1],t)],ang=Math.atan2(v[1]-u[1],v[0]-u[0])*180/Math.PI;return `<rect x="${n1(m[0]-len*.16)}" y="${n1(m[1]-aw*.8)}" width="${n1(len*.32)}" height="${n1(aw*1.6)}" rx="${n1(aw*.5)}" fill="${c.hard}" stroke="${INK}" stroke-width="3" transform="rotate(${n1(ang)} ${n1(m[0])} ${n1(m[1])})"/>`}).join('');break;
-      default:a=tube([S,E,W],[aw*1.25,aw*1.02,aw*.92],col);
+      default:a=tube([S,[lerp(S[0],E[0],.45),lerp(S[1],E[1],.45)],E,[lerp(E[0],W[0],.35),lerp(E[1],W[1],.35)],W],[aw*1.5,aw*1.4,aw*1,aw*1.22,aw*.82],col);
     }
     s+=a+handSvg(d,W,a2,aw);
   }
@@ -649,21 +690,21 @@ function render(d,opt={}){
   if(qLegs)body+=legs.front;
   const tb=[CX-L.tw*1.1,L.tTop,L.tw*2.2,L.th];
   body+=tPaths.map(p=>path(p,c.skin)).join('');
-  body+=`<g clip-path="url(#${id}-ct)">${bellySvg(d,L)}${patternSvg(d,L,tb,d.seed,id)}${shadeSvg(d,CX,L.tTop,L.tw,L.th)}</g>`;
+  body+=`<g clip-path="url(#${id}-ct)">${bellySvg(d,L)}${patternSvg(d,L,tb,d.seed,id)}${definitionSvg(d,L)}${shadeSvg(d,CX,L.tTop,L.tw,L.th,L.prof)}</g>`;
   body+=tPaths.map(p=>`<path d="${p}" fill="none" stroke="${INK}" stroke-width="${OUT}"/>`).join('');
   body+=gearSvg(d,L,'under')+glowSvg(d,L);
-  if(L.neckLen>9)body+=tube([[CX,L.tTop+L.th*.12],[CX,L.hBot-L.hh*.12]],[L.hw*.6*Math.sqrt(d.bulk),L.hw*.5],c.skin);
+  body+=tube([[CX,L.tTop+L.th*.12],[CX,L.hBot-L.hh*.15]],[L.hw*1.0*Math.sqrt(d.bulk),L.hw*.72],c.skin);
   body+=armsSvg(d,L)+gearSvg(d,L,'over');
   let head=earsSvg(d,L)+hornsSvg(d,L)+antennaeSvg(d,L)+crestSvg(d,L);
   head+=path(hP,c.skin);
   const hb=[CX-L.hw*1.1,L.hTop,L.hw*2.2,L.hh];
-  head+=`<g clip-path="url(#${id}-ch)">${d.pattern==='none'?'':patternSvg({...d,pattern:d.pattern==='stripes'||d.pattern==='chevrons'?'spots':d.pattern},L,hb,d.seed+3,id)}${shadeSvg(d,CX,L.hTop,L.hw,L.hh)}</g><path d="${hP}" fill="none" stroke="${INK}" stroke-width="${OUT}"/>`;
+  head+=`<g clip-path="url(#${id}-ch)">${patternSvg(d,L,hb,d.seed+3,id,'head')}${shadeSvg(d,CX,L.hTop,L.hw,L.hh,L.hs.p,L.hs.sharp)}</g><path d="${hP}" fill="none" stroke="${INK}" stroke-width="${OUT}"/>`;
   head+=eyesSvg(d,L)+mouthSvg(d,L);
   body+=head;
   const anim=bt==='floater'?'a-bob':bt==='blob'?'a-breathe':'a-breathe';
   const shadowRx=Math.max(L.tw*1.15,bt==='serpent'?L.tw*2:0)*L.s;
   let creature=`<ellipse cx="${CX}" cy="${G+3}" rx="${n1(shadowRx)}" ry="${n1(shadowRx*.16+3)}" fill="#000" opacity=".25"/><g transform="translate(${CX} ${G}) scale(${n1(L.s*1000)/1000}) translate(${-CX} ${-G})"><g class="${anim}">${body}</g></g>`;
-  creature=creature.replace(/#ID-/g,'#'+id+'-');
+  creature=creature.replace(/(#|id=")ID-/g,'$1'+id+'-');
   let vb='0 0 400 480';
   if(opt.view==='head'){const top=T(L,[0,L.hTop-L.extra*.9])[1],bot=T(L,[0,L.hBot+L.hw*.35])[1],w=Math.max(bot-top,L.hw*2.9*L.s,40),cy=(top+bot)/2;vb=`${n1(CX-w/2)} ${n1(cy-w/2)} ${n1(w)} ${n1(w)}`}
   else if(opt.view==='body'){const top=T(L,[0,L.tTop-8])[1],bot=T(L,[0,L.tBot+8])[1],w=Math.max(bot-top,L.tw*2.5*L.s),cy=(top+bot)/2;vb=`${n1(CX-w/2)} ${n1(cy-w/2)} ${n1(w)} ${n1(w)}`}
@@ -684,7 +725,10 @@ function randomGene(k){
   let v=pick(OPTS[k]);
   if(NONE_BIAS[k]!==undefined)while(v==='none')v=pick(OPTS[k]);
   if(k==='armCount')v=Math.random()<.55?'2':v;
-  if(k==='eyeCount')v=Math.random()<.4?'2':v;
+  if(k==='eyeCount')v=Math.random()<.6?'2':v;
+  if(k==='eyeStyle'&&(v==='round'||v==='stalk')&&Math.random()<.7)v='hero';
+  if(k==='pattern'&&Math.random()<.4)v=Math.random()<.6?'suit':'stripe';
+  if(k==='hands'&&Math.random()<.35)v='fingers';
   return v;
 }
 function randomDNA(keep){
@@ -699,8 +743,8 @@ function randomDNA(keep){
 }
 function hsl(h,s,l){s/=100;l/=100;const k=n=>(n+h/30)%12,a=s*Math.min(l,1-l),f=n=>l-a*Math.max(-1,Math.min(k(n)-3,9-k(n),1));return'#'+[f(0),f(8),f(4)].map(x=>Math.round(x*255).toString(16).padStart(2,'0')).join('')}
 
-const DEFAULT={body:'biped',torso:'hero',head:'round',horns:'spikes',ears:'pointy',crest:'none',antennae:'none',eyeCount:'3',eyeStyle:'round',mouth:'fangs',armCount:'2',armType:'muscle',hands:'claw',legType:'digitigrade',feet:'claw',tail:'lizard',wings:'none',back:'spikes',gear:'belt',pattern:'stripes',belly:'oval',glow:'core',
-  height:1,bulk:1.05,neck:.25,headSize:1,eyeSize:1,armPose:-.2,limbLen:1,limbThick:1.05,tailLen:1,wingSize:1,colors:{...PALETTES.Magma},seed:4242,name:'Pyrovex',backdrop:'tank'};
+const DEFAULT={body:'biped',torso:'hero',head:'jaw',horns:'none',ears:'none',crest:'fin',antennae:'none',eyeCount:'2',eyeStyle:'hero',mouth:'line',armCount:'2',armType:'standard',hands:'fingers',legType:'stocky',feet:'boot',tail:'none',wings:'none',back:'spikes',gear:'none',pattern:'suit',belly:'none',glow:'core',
+  height:1.05,bulk:1.1,neck:.3,headSize:1,eyeSize:1,armPose:-.35,limbLen:1,limbThick:1.1,tailLen:1,wingSize:1,colors:{...PALETTES.Ember},seed:4242,name:'Pyrovex',backdrop:'tank'};
 
 const store={
   get(k,f){try{const v=localStorage.getItem(k);return v?JSON.parse(v):f}catch(e){return f}},
